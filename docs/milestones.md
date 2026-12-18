@@ -8,7 +8,7 @@ Baseline recorded on 2026-12-18. Completed dates below are the date of the conso
 | M02 — GitHub and Supabase infrastructure | 2026-12-18 | Complete | Repository initialized; Supabase project provisioned in Paris; SQL connectivity verified. Hosting deployment is not yet complete. |
 | M03 — Requirements and complexity review | 2026-12-18 | Complete | [Approved MVP requirements](requirements.md); advanced features deferred. |
 | M04 — Data model documented | 2026-12-18 | Complete | [Data model](data-model.md); schema not yet implemented. |
-| M05 — Database implemented | 2026-12-23 | Planned | Schema, constraints, relationships and migrations verified. |
+| M05 — Database implemented | 2026-12-23 | Complete (2026-12-18) | [Initial migration](../supabase/migrations/20261218182317_initial_portfolio_schema.sql); 12 database integrity checks passed; fixture rollback verified. |
 | M06 — Security, authentication and Storage | 2026-12-30 | Planned | Identity-specific RLS, MFA, upload and read access verified. |
 | M07 — Responsive frontend | 2027-01-08 | Planned | Public portfolio implemented and responsive. |
 | M08 — Functional integrated CMS | 2027-01-22 | Planned | Editorial workflow connected to Supabase. |
