@@ -4,7 +4,7 @@ Independent creative portfolio with a secure content management system.
 
 ## Project status
 
-Architecture and visual direction approved. Implementation is in preparation; no production CMS or Supabase project is connected yet.
+Visual direction, architecture and all 12 MVP requirements approved. Supabase project provisioned in Paris; database connectivity verified. Data model documented; schema migration, administrator provisioning, frontend and CMS implementation remain pending.
 
 ## Product scope
 
@@ -20,6 +20,8 @@ React + TypeScript, TipTap editor, GitHub Pages hosting, Supabase PostgreSQL, Au
 
 ## Documentation
 
+- [Approved MVP requirements](docs/requirements.md)
+- [Data model and publication design](docs/data-model.md)
 - [Security requirements and acceptance tests](docs/security.md)
 
 ## Next milestones
