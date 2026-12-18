@@ -1,0 +1,67 @@
+# AnaForward — MVP data model
+
+Status: design specification; database migration not yet applied. Requirements: [MVP scope](requirements.md).
+
+## Design
+
+Nine application tables. A project has a stable identity and at most two content versions (working and live). This is necessary for REQ-006; it is not a revision-history system. All public queries read only the live version of a published project. Media relations use foreign keys so references can be checked reliably.
+
+```mermaid
+erDiagram
+  PROJECTS ||--o{ PROJECT_VERSIONS : has
+  CATEGORIES o|--o{ PROJECT_VERSIONS : classifies
+  MEDIA o|--o{ PROJECT_VERSIONS : cover
+  PROJECT_VERSIONS ||--o{ VERSION_TAGS : has
+  TAGS ||--o{ VERSION_TAGS : labels
+  PROJECT_VERSIONS ||--o{ CONTENT_BLOCKS : contains
+  CONTENT_BLOCKS ||--o{ BLOCK_IMAGES : contains
+  MEDIA ||--o{ BLOCK_IMAGES : referenced_by
+  MEDIA o|--o{ SITE_CONTENT : about_photo
+```
+
+## Tables and fields
+
+UUID primary keys unless stated otherwise. Timestamps use timestamptz; position fields are non-negative integers. Required refers to database persistence; publishing adds completeness checks.
+
+| Table | Fields | Purpose |
+|---|---|---|
+| projects | id, slug (nullable until first publication, unique), status (draft/published/unpublished), created_at, first_published_at, last_published_at | Stable project identity, lifecycle and URL. |
+| project_versions | id, project_id FK, kind (working/live), title, category_id FK nullable, cover_media_id FK nullable, cover_alt, year nullable, short_description, client, credits, external_url, selected_for_work, updated_at | Working or public editorial snapshot. Unique (project_id, kind); maximum two versions. |
+| categories | id, name, slug, position | Editable primary categories; unique normalized name and slug. |
+| tags | id, name, slug | Reusable tags; unique normalized name and slug. |
+| version_tags | version_id FK, tag_id FK | Composite PK; distinct tags per version. |
+| content_blocks | id, version_id FK, position, type, rich_text JSONB nullable | Ordered blocks; unique (version_id, position). Type is one of rich_text, full_image, framed_image, diptych, image_text, gallery. |
+| block_images | id, block_id FK, media_id FK, position, alt_text, decorative, caption, credits | Ordered images inside a block, including usage-specific accessibility and credits. Unique (block_id, position). |
+| media | id, object_path (unique), display_name, mime_type, byte_size, width, height, created_at | Reusable immutable image assets and technical validation data; no GPS data extracted into DB. Use sanitized filenames intended for display; no secrets or local paths. |
+| site_content | singleton id, biography JSONB, photo_media_id FK nullable, photo_alt, contact_email, social_links JSONB, is_published, updated_at | Fixed About and Contact fields in one row. Explicit save/publish action; initially private. No general-purpose page builder. |
+
+Administrative access is infrastructure, not an editorial entity: bind the one permitted Auth user UUID in an unexposed allowlist or equivalent trusted database configuration. Never use user-editable metadata to grant admin status. No admin is provisioned yet.
+
+## Publication and integrity
+
+- Create a project and working version; incomplete drafts allowed. Publish in one database transaction using an authorization-checked, security-invoker operation. Validate nonblank title, valid category, existing cover, suitable cover alternative text and all block requirements before replacing live data. Copy tags, block order, images and metadata together. Only then change status to published. A failure leaves the old public snapshot unchanged.
+- Unpublish changes status to unpublished, retains the content and removes the project from both public sections. Republish uses the working copy. There is no historical revision archive.
+- Work filters live versions by selected_for_work; Archive includes all live published projects. Default ordering is latest first publication first, with stable ID tie-breaker. Category ordering is manually editable.
+- Generate stable unique slugs when publishing; do not silently change URLs when a title is edited. Validate external and social URLs with an HTTPS/HTTP allowlist and reject executable URLs. Render only validated TipTap document nodes and marks.
+- Block cardinality: rich_text has text and zero images; full_image/framed_image have one image; diptych has two; image_text has one image and text; gallery has at least two. Validate on publication. Informative images require nonblank alternative text; explicitly decorative images may have empty alt text. Cover and About photo are informative by default.
+- Category deletion is restricted while any working/live version references it. Tag removal requires explicit confirmation, removes associations from both versions, and never deletes projects. Shared category/tag renames are global changes and may immediately affect public labels.
+- Delete project only after confirmation, cascading dependent versions, tags and blocks but retaining reusable media. Do not cascade delete media files. Restrict deletion of a media record while referenced by a cover, block or About photo (working or live). Treat storage object contents as immutable; replacing an image creates a new asset rather than overwriting a published file. Implement guarded storage deletion and recover safely from partial failures.
+- About and Contact share a simple settings row. Saving/publishing explicitly updates the public page; no separate page-version system in MVP.
+- Initial upload limits and accepted raster formats to be enforced on client and Storage; proposed baseline JPEG, PNG and WebP, max 5 MB per file. No SVG upload or automatic image transformation in MVP. Warn if image is too small for selected presentation. A published asset may be shared across projects.
+
+## Access model and media implementation
+
+Enable RLS on every exposed application table. Explicitly grant only required SQL privileges to anon and authenticated roles. Public reads follow the live published relationship all the way through projects, versions, blocks, tags and image metadata; do not expose draft-only categories, tags or assets. Administrator access requires both exact configured user UUID and JWT AAL2. Authenticated alone is never sufficient. No public registration, and no secret/service_role key in client code. Use a fail-closed configuration until the admin UUID is registered.
+
+Recommended implementation detail: one private Storage bucket, with RLS permitting anonymous read of an object only while referenced by at least one currently published project version or published About page. Admin with MFA can read and upload private assets. Use the Supabase SDK to retrieve authorized images; short-lived signed URLs if needed. Avoid separate public/private copies and non-atomic file moves. A previously issued signed URL remains usable until expiry, and downloaded copies cannot be recalled. No public bucket URLs are exposed. A storage policy must resolve visibility without recursive RLS dependencies; test this explicitly. Do not grant public listing of unreferenced objects or allow overwrite of existing assets.
+
+This is a technical refinement of the earlier two-bucket concept, preserving the public/private access requirement while avoiding redundant files and publication races. See [Supabase Storage access control](https://supabase.com/docs/guides/storage/security/access-control) and [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+## Acceptance before deployment
+
+- Validate database constraints, working/live isolation, publication rollback, ordering and referenced-media deletion restrictions.
+- Run API tests under anon, non-admin authenticated, correct admin AAL1 and AAL2; verify returned data and persistent state.
+- Test direct Storage access before publication, after publication, after withdrawal, and for media shared with a second published project; document signed URL expiry behavior.
+- Verify no draft content leaks via category, tag, image metadata or nested API joins.
+- Run database security advisors and check generated frontend for privileged keys.
+- See [security test matrix](security.md). Do not mark any test as passed before executing it.
