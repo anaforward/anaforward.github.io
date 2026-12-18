@@ -1,0 +1,94 @@
+# AnaForward — Project state
+
+**Last updated:** 2026-12-18
+**Current milestone:** M06 — Security, authentication and Storage (in progress)
+**Last completed milestone:** M05 — Database implementation (2026-12-18)
+**Target launch:** 2027-02-05 (planning estimate; not a commitment)
+
+## Resume here
+
+Start each new development conversation by reading this file from the default branch and the relevant source files below. Confirm the live database and repository state before making changes. Do not rely on conversation memory alone.
+
+**Next action:** Test the second migration's read policies with isolated fixtures and role-specific requests before granting any write access. Verify public/live vs working/draft/unpublished visibility for all nine application tables, including nested relations and media metadata. Test anonymous and non-admin access immediately; complete real AAL1/AAL2 tests after administrator enrollment. Keep write access closed until the authorized editing and publication workflow is ready.
+
+## Product and working agreements
+
+- Ana is Product Owner, creative director and functional QA tester. The development assistant handles technical analysis, implementation and verification.
+- Single-administrator graphic design portfolio; English public website and technical documentation. Public navigation: Work, Archive, About, Contact.
+- Original experimental editorial direction: modernist/brutalist/avant-garde influences, strong typography, asymmetrical layout, neutral paper/ink palette with mineral and oxide accents, responsive compositions suitable for images of varying quality. The CMS edits content only, not the design system.
+- All 12 MVP requirements approved; avoid scope creep, unnecessary approval rounds and overengineering. Ask Ana only about material functionality, visual design, security risk or cost trade-offs. Do not introduce paid services without explicit approval.
+- Keep secrets out of the public GitHub repository and frontend. Use only a publishable client key; do not request passwords, MFA codes or service-role credentials in chat.
+- Verify changes before marking work complete; commit migrations, code and relevant documentation. Update this file after significant work, and update the roadmap when a milestone meets its acceptance criteria.
+
+## Source of truth
+
+Repository: [anaforward/anaforward.github.io](https://github.com/anaforward/anaforward.github.io), branch `main`.
+
+| Source | Purpose |
+|---|---|
+| [README](README.md) | Product overview and architecture. Its status paragraph predates the migrations; use this state file for current progress. |
+| [Approved requirements](docs/requirements.md) | REQ-001 through REQ-012, acceptance criteria and deferred scope. |
+| [Data model](docs/data-model.md) | ERD, entities, publication rules, media design. |
+| [Security requirements](docs/security.md) | SEC-01–09 and QA-SEC-01–12. Status header predates the partial implementation; tests remain pending unless recorded here. |
+| [Roadmap](docs/milestones.md) | Milestones, planned dates and completed dates. |
+| [Initial schema migration](supabase/migrations/20261218182317_initial_portfolio_schema.sql) | Actual relational schema and integrity rules. |
+| [Read-access migration](supabase/migrations/20261218182812_portfolio_read_access.sql) | Actual initial RLS policies and identity/MFA gate. |
+
+Stack: React + TypeScript, TipTap, GitHub Pages, Supabase PostgreSQL/Auth/Storage. Supabase project `anaforward`, Paris region (eu-west-3), project ref `sinshywyegswgwudovrl`. [Dashboard](https://supabase.com/dashboard/project/sinshywyegswgwudovrl). Provisioned on the free tier. No frontend or Pages deployment has been implemented in the recorded work.
+
+## Milestones
+
+| ID | Milestone | Status |
+|---|---|---|
+| M01 | Artistic direction and visual architecture | Complete |
+| M02 | GitHub and Supabase infrastructure | Complete; Pages deployment is M10 |
+| M03 | Requirements and complexity review | Complete |
+| M04 | Data model documented | Complete |
+| M05 | Database implemented | Complete 2026-12-18 |
+| M06 | Security, authentication and Storage | In progress; target 2026-12-30 |
+| M07 | Responsive frontend | Planned 2027-01-08 |
+| M08 | Integrated CMS | Planned 2027-01-22 |
+| M09 | Functional, security and accessibility testing | Planned 2027-01-29 |
+| M10 | Launch | Planned 2027-02-05 |
+
+Five of ten milestones are complete; this does not represent 50% of total development effort.
+
+## Confirmed decisions
+
+- One main category and optional multiple tags per project. Editable categories and simple hybrid tag management, without automatic merging or advanced analytics.
+- Archive = all published projects; Work = curated subset of published projects. Default ordering: most recently first-published first. Stable unique URLs.
+- States: draft, published, unpublished. One working copy and at most one live snapshot. No revision history, scheduling or translation management.
+- Required at publication: title, cover, category; informative cover alt text also enforced by schema. Drafts may be incomplete. Optional: tags, year, description, client, credits, blocks, external URL.
+- Blocks: rich text, full-width image, framed image, diptych, image + text, gallery; ordered and controlled by fixed layout templates.
+- About and Contact editable through a single settings row, without a page builder or separate page history.
+- Reusable media library with deletion protection for referenced assets. Only JPEG (.jpg/.jpeg), PNG (.png) and WebP (.webp), max 5,000,000 bytes (5 MB) per image. Ana explicitly confirmed keeping these formats. No SVG, GIF, automatic conversion, compression, upscaling or duplicate detection in MVP. Warn about low resolution; preserve aspect ratio and support accessible alt text, captions and credits.
+- Ana approved permanent project deletion after explicit confirmation (hard delete). Dependent versions, blocks and junction records cascade; categories, tags and reusable media remain. Unpublish is the reversible alternative. No recycle bin.
+- Planned private Storage bucket with access determined by published references, not duplicate public copies. No overwrite of assets. Previously downloaded files and unexpired signed URLs cannot be recalled.
+
+## Implementation and evidence
+
+**M05 — complete:** nine public application tables: projects, project_versions, categories, tags, version_tags, content_blocks, block_images, media, site_content. Constraints, FKs, uniqueness, cascade/restrict rules, timestamp triggers, RLS enabled. Migration applied and committed as `64c77a296833140148f44516ef431b70564b31b9`.
+
+On 2026-12-18, a rollback-isolated SQL test block ran without error: DB-01 incomplete draft accepted; DB-02 invalid status rejected; DB-03 orphan FK rejected; DB-04 duplicate working version rejected; DB-05 incomplete live version rejected; DB-06 duplicate normalized category rejected; DB-07 oversized media metadata rejected; DB-08 referenced category protected; DB-09 referenced media protected; DB-10 dependent records cascaded; DB-11 shared assets and second project preserved; DB-12 test fixtures rolled back. Follow-up row counts confirmed no test content remained, except the expected initial site_content singleton. Test script has not yet been committed. These were database integrity checks, not API or end-to-end tests.
+
+**M06 — partial:** read-access migration applied and committed as `c1baa2b1ec3d272f498dd701dd6e51c5a00c462f`. It grants SELECT on all nine application tables to anon/authenticated, applies separate public and administrator read policies, and creates a private singleton admin allowlist and identity + JWT AAL2 helper. No client mutation grants have been introduced. Live verification on 2026-12-18 confirmed both migrations registered, 9 public_read policies, 9 admin_read policies, 0 enrolled administrators, 0 projects and 0 Storage buckets. Policy presence is not proof of correct enforcement. No live RLS/API security test matrix has yet been completed.
+
+## Remaining M06 work (in dependency order)
+
+- [ ] Validate read RLS with published, draft, unpublished, working/live, referenced and unreferenced fixtures. Verify nested joins and policy recursion; use role simulation as preliminary evidence only, then exercise actual API sessions. Keep test content isolated and remove it.
+- [ ] Design and implement transactional publication/unpublication and authorized writes. Protect live snapshots and lifecycle fields from direct editing that bypasses publish validation; do not simply grant unrestricted authenticated CRUD. Validate block cardinality, informative alt text, safe URLs, required fields and actual asset existence. Confirm failure leaves previous public data intact.
+- [ ] Disable public registration and anonymous sign-ins as applicable. Provision Ana's intended Auth account through Supabase and bind its exact verified UUID in the private allowlist. Ana must complete MFA enrollment herself; never use user-editable metadata to authorize admin access. Verify AAL1 denial, non-admin denial and AAL2 success.
+- [ ] Create private Storage bucket with JPEG/PNG/WebP MIME allowlist and 5 MB limit; restrict reads by live references and admin identity, uploads/deletes by admin with MFA; prevent replacement and referenced-file deletion. Verify actual binary type/size handling, not metadata alone. Do not mutate Storage object rows directly. Test shared assets, signed URL expiry and unpublication.
+- [ ] Run security advisors and QA-SEC acceptance tests as applicable; record evidence, defects, outstanding client-side tests and commit migrations. Verify no privileged keys in repository or builds. Update milestones only after acceptance criteria are met.
+
+## Known gaps / release blockers
+
+- The admin account, MFA enrollment, Auth signup settings and Storage have not been configured or verified. Admin-only reads cannot succeed yet because the allowlist is empty. Writes remain closed.
+- The publication transaction, write policies, client-side validation/sanitization, upload/delete workflow and protection against bypassing the publication flow have not been implemented. Existing database constraints validate metadata and basic row structure, not the uploaded bytes or full rich-text semantics.
+- Read policy behavior, including draft-only taxonomy/media exposure, is untested. Do not claim security certification or production readiness based on migration success.
+- The frontend, CMS and deployment are pending. Full accessibility and end-to-end tests are pending.
+- Earlier security advisor run before the second migration reported nine informational RLS-without-policy findings; rerun the advisor after access changes. No current clean advisor result has been recorded.
+
+## Maintenance rule
+
+Keep this file short and current rather than repeating requirements and SQL. Record what changed, the verification performed, unresolved blockers, the immediate next action and relevant commit/migration references. If the file and live state disagree, verify the live state and correct the documentation before continuing.
