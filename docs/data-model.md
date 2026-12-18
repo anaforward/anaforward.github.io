@@ -1,6 +1,6 @@
 # AnaForward — MVP data model
 
-Status: design specification; database migration not yet applied. Requirements: [MVP scope](requirements.md).
+Status: initial schema applied on 2026-12-18; 12 integrity checks passed. Publication operation, final access policies and Storage integration remain separate implementation work. Requirements: [MVP scope](requirements.md).
 
 ## Design
 
