@@ -9,7 +9,7 @@
 
 Start each new development conversation by reading this file from the default branch and the relevant source files below. Confirm the live database and repository state before making changes. Do not rely on conversation memory alone.
 
-**Next action:** Repeat the read matrix through the Data API in an isolated test environment with anonymous and real non-admin sessions. Do not commit public fixtures to the live portfolio. Complete administrator AAL1/AAL2 checks after enrollment. Keep client writes closed pending validated editing and publication.
+**Next action:** Design and test transactional publication and unpublication in the disposable stack. Verify invalid input leaves the previous live snapshot intact. Keep client writes closed until authorization, validation and asset checks are in place.
 
 ## Product and working agreements
 
@@ -34,14 +34,14 @@ Repository: [anaforward/anaforward.github.io](https://github.com/anaforward/anaf
 | [Initial schema migration](supabase/migrations/20261218182317_initial_portfolio_schema.sql) | Actual relational schema and integrity rules. |
 | [Read-access migration](supabase/migrations/20261218182812_portfolio_read_access.sql) | Actual initial RLS policies and identity/MFA gate. |
 
-Stack: React + TypeScript, TipTap, GitHub Pages, Supabase PostgreSQL/Auth/Storage. Supabase project `anaforward`, Paris region (eu-west-3), project ref `sinshywyegswgwudovrl`. [Dashboard](https://supabase.com/dashboard/project/sinshywyegswgwudovrl). Provisioned on the free tier. No frontend or Pages deployment has been implemented in the recorded work.
+Stack: React + TypeScript, TipTap, GitHub Pages, Supabase PostgreSQL/Auth/Storage. Supabase project `anaforward`, Paris region (eu-west-3), project ref `sinshywyegswgwudovrl`. [Dashboard](https://supabase.com/dashboard/project/sinshywyegswgwudovrl). Provisioned on the free tier. [GitHub Pages deployed](https://github.com/anaforward/anaforward.github.io/actions/runs/50547577211) on 2026-12-19. The portfolio frontend and launch checks remain pending.
 
 ## Milestones
 
 | ID | Milestone | Status |
 |---|---|---|
 | M01 | Artistic direction and visual architecture | Complete |
-| M02 | GitHub and Supabase infrastructure | Complete; Pages deployment is M10 |
+| M02 | GitHub and Supabase infrastructure | Complete; portfolio launch is M10 |
 | M03 | Requirements and complexity review | Complete |
 | M04 | Data model documented | Complete |
 | M05 | Database implemented | Complete 2026-12-18 |
@@ -78,7 +78,7 @@ On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Au
 ## Remaining M06 work (in dependency order)
 
 - [x] Run rollback-isolated SQL read matrix and verify cleanup.
-- [ ] Repeat through actual API sessions with isolated fixtures and verify cleanup.
+- [x] [Disposable API run](https://github.com/anaforward/anaforward.github.io/actions/runs/50547579515) passed 2026-12-19 at `560ea35`. Anonymous and signed-in non-admin reads passed with site publication off and on across all nine tables, including known draft ID, nested relationships and media. Logs confirmed shutdown with the runner configured for no backup. Run `bash supabase/tests/run-api.sh` with Docker, Node 22+, npm and psql. Hosted Auth and admin MFA remain untested.
 - [ ] Design and implement transactional publication/unpublication and authorized writes. Protect live snapshots and lifecycle fields from direct editing that bypasses publish validation; do not simply grant unrestricted authenticated CRUD. Validate block cardinality, informative alt text, safe URLs, required fields and actual asset existence. Confirm failure leaves previous public data intact.
 - [ ] Disable public registration and anonymous sign-ins as applicable. Provision Ana's intended Auth account through Supabase and bind its exact verified UUID in the private allowlist. Ana must complete MFA enrollment herself; never use user-editable metadata to authorize admin access. Verify AAL1 denial, non-admin denial and AAL2 success.
 - [ ] Create private Storage bucket with JPEG/PNG/WebP MIME allowlist and 5 MB limit; restrict reads by live references and admin identity, uploads/deletes by admin with MFA; prevent replacement and referenced-file deletion. Verify actual binary type/size handling, not metadata alone. Do not mutate Storage object rows directly. Test shared assets, signed URL expiry and unpublication.
@@ -88,7 +88,7 @@ On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Au
 
 - The admin account, MFA enrollment, Auth signup settings and Storage have not been configured or verified. Admin-only reads cannot succeed yet because the allowlist is empty. Writes remain closed.
 - The publication transaction, write policies, client-side validation/sanitization, upload/delete workflow and protection against bypassing the publication flow have not been implemented. Existing database constraints validate metadata and basic row structure, not the uploaded bytes or full rich-text semantics.
-- Real API enforcement and administrator access remain unverified. SQL simulations alone do not establish production readiness.
+- Hosted API configuration and administrator access remain unverified. Local API tests do not establish production readiness.
 - The frontend, CMS and deployment are pending. Full accessibility and end-to-end tests are pending.
 - Earlier security advisor run before the second migration reported nine informational RLS-without-policy findings; rerun the advisor after access changes. No current clean advisor result has been recorded.
 
