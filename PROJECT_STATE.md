@@ -1,6 +1,6 @@
 # AnaForward — Project state
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-19
 **Current milestone:** M06 — Security, authentication and Storage (in progress)
 **Last completed milestone:** M05 — Database implementation (2026-12-18)
 **Target launch:** 2027-02-05 (planning estimate; not a commitment)
@@ -9,7 +9,7 @@
 
 Start each new development conversation by reading this file from the default branch and the relevant source files below. Confirm the live database and repository state before making changes. Do not rely on conversation memory alone.
 
-**Next action:** Test the second migration's read policies with isolated fixtures and role-specific requests before granting any write access. Verify public/live vs working/draft/unpublished visibility for all nine application tables, including nested relations and media metadata. Test anonymous and non-admin access immediately; complete real AAL1/AAL2 tests after administrator enrollment. Keep write access closed until the authorized editing and publication workflow is ready.
+**Next action:** Repeat the read matrix through the Data API in an isolated test environment with anonymous and real non-admin sessions. Do not commit public fixtures to the live portfolio. Complete administrator AAL1/AAL2 checks after enrollment. Keep client writes closed pending validated editing and publication.
 
 ## Product and working agreements
 
@@ -71,11 +71,14 @@ Five of ten milestones are complete; this does not represent 50% of total develo
 
 On 2026-12-18, a rollback-isolated SQL test block ran without error: DB-01 incomplete draft accepted; DB-02 invalid status rejected; DB-03 orphan FK rejected; DB-04 duplicate working version rejected; DB-05 incomplete live version rejected; DB-06 duplicate normalized category rejected; DB-07 oversized media metadata rejected; DB-08 referenced category protected; DB-09 referenced media protected; DB-10 dependent records cascaded; DB-11 shared assets and second project preserved; DB-12 test fixtures rolled back. Follow-up row counts confirmed no test content remained, except the expected initial site_content singleton. Test script has not yet been committed. These were database integrity checks, not API or end-to-end tests.
 
-**M06 — partial:** read-access migration applied and committed as `c1baa2b1ec3d272f498dd701dd6e51c5a00c462f`. It grants SELECT on all nine application tables to anon/authenticated, applies separate public and administrator read policies, and creates a private singleton admin allowlist and identity + JWT AAL2 helper. No client mutation grants have been introduced. Live verification on 2026-12-18 confirmed both migrations registered, 9 public_read policies, 9 admin_read policies, 0 enrolled administrators, 0 projects and 0 Storage buckets. Policy presence is not proof of correct enforcement. No live RLS/API security test matrix has yet been completed.
+**M06 — partial:** read-access migration applied and committed as `c1baa2b1ec3d272f498dd701dd6e51c5a00c462f`. It grants SELECT on all nine application tables to anon/authenticated, applies separate public and administrator read policies, and creates a private singleton admin allowlist and identity + JWT AAL2 helper. No client mutation grants have been introduced. Live verification on 2026-12-18 confirmed both migrations registered, 9 public_read policies, 9 admin_read policies, 0 enrolled administrators, 0 projects and 0 Storage buckets.
+
+On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Auth users, administrators or buckets. [Read regression test](supabase/tests/portfolio_read_access.sql) (1726ef43) passed on Supabase under simulated anon and non-admin AAL1/AAL2 claims with site publication off and on. All nine tables enforced RLS with no table-level client mutation grants. Nested reads returned the published live version, taxonomy, cover and block image. Working, draft, unpublished and unused assets stayed hidden. Site photo visibility followed publication. Rollback verified empty tables except the unpublished site singleton. Preliminary SQL evidence only.
 
 ## Remaining M06 work (in dependency order)
 
-- [ ] Validate read RLS with published, draft, unpublished, working/live, referenced and unreferenced fixtures. Verify nested joins and policy recursion; use role simulation as preliminary evidence only, then exercise actual API sessions. Keep test content isolated and remove it.
+- [x] Run rollback-isolated SQL read matrix and verify cleanup.
+- [ ] Repeat through actual API sessions with isolated fixtures and verify cleanup.
 - [ ] Design and implement transactional publication/unpublication and authorized writes. Protect live snapshots and lifecycle fields from direct editing that bypasses publish validation; do not simply grant unrestricted authenticated CRUD. Validate block cardinality, informative alt text, safe URLs, required fields and actual asset existence. Confirm failure leaves previous public data intact.
 - [ ] Disable public registration and anonymous sign-ins as applicable. Provision Ana's intended Auth account through Supabase and bind its exact verified UUID in the private allowlist. Ana must complete MFA enrollment herself; never use user-editable metadata to authorize admin access. Verify AAL1 denial, non-admin denial and AAL2 success.
 - [ ] Create private Storage bucket with JPEG/PNG/WebP MIME allowlist and 5 MB limit; restrict reads by live references and admin identity, uploads/deletes by admin with MFA; prevent replacement and referenced-file deletion. Verify actual binary type/size handling, not metadata alone. Do not mutate Storage object rows directly. Test shared assets, signed URL expiry and unpublication.
@@ -85,7 +88,7 @@ On 2026-12-18, a rollback-isolated SQL test block ran without error: DB-01 incom
 
 - The admin account, MFA enrollment, Auth signup settings and Storage have not been configured or verified. Admin-only reads cannot succeed yet because the allowlist is empty. Writes remain closed.
 - The publication transaction, write policies, client-side validation/sanitization, upload/delete workflow and protection against bypassing the publication flow have not been implemented. Existing database constraints validate metadata and basic row structure, not the uploaded bytes or full rich-text semantics.
-- Read policy behavior, including draft-only taxonomy/media exposure, is untested. Do not claim security certification or production readiness based on migration success.
+- Real API enforcement and administrator access remain unverified. SQL simulations alone do not establish production readiness.
 - The frontend, CMS and deployment are pending. Full accessibility and end-to-end tests are pending.
 - Earlier security advisor run before the second migration reported nine informational RLS-without-policy findings; rerun the advisor after access changes. No current clean advisor result has been recorded.
 
