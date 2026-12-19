@@ -1,0 +1,18 @@
+name: Portfolio reads
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['supabase/**', '.github/workflows/portfolio-reads.yml']
+permissions:
+  contents: read
+jobs:
+  reads:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run disposable Supabase API tests
+        run: bash supabase/tests/run-api.sh
