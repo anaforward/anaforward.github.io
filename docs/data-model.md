@@ -75,3 +75,11 @@ The private invoker routines in [the migration](../supabase/migrations/202612261
 - The initial document allowlist supports paragraphs, text, bold and italic. Render text as text. Extend validation and rendering together before enabling further editor features.
 - The private bucket name is `portfolio`. Storage catalog checks cover object presence, MIME and size. Verify actual bytes during upload and coordinate deletions with the same media locks. Shared taxonomy and media remain references.
 - Run `bash supabase/tests/run-api.sh` in a disposable local environment. The test uploads real PNGs through Storage and simulates administrator claims under the database owner. It does not enroll an administrator or test a browser write endpoint.
+
+### CMS project commands (isolated rollout)
+
+The [editing migration](../supabase/migrations/20261226213914_cms_project_access.sql) exposes `edit_project(operation, target, payload)` through an invoker wrapper. Its private implementation checks the exact administrator identity and AAL2 before any operation. All commands return the project UUID.
+
+- `save` with a null target creates a draft. An existing target locks the project and replaces its full working document in one transaction. Supply the complete form, including `tags` (UUIDs) and `blocks` (each with an `images` array). Arrays determine block and image order. Missing optional fields clear their values. Block and image junction IDs are regenerated. Avoid concurrent saves from stale forms.
+- `publish` and `unpublish` take a project UUID and an empty object. Only the publication routines change live content, status, timestamps and slug.
+- Direct table mutations stay closed. A Storage SELECT policy on the private `portfolio` bucket follows the caller's media visibility. Bucket provisioning via the Storage API is separate. Upload, replacement and deletion by browser roles remain closed pending server-side validation and deletion coordination.
