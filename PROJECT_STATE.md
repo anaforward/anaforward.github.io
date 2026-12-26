@@ -1,6 +1,6 @@
 # AnaForward — Project state
 
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-26
 **Current milestone:** M06 — Security, authentication and Storage (in progress)
 **Last completed milestone:** M05 — Database implementation (2026-12-18)
 **Target launch:** 2027-02-05 (planning estimate; not a commitment)
@@ -9,7 +9,7 @@
 
 Start each new development conversation by reading this file from the default branch and the relevant source files below. Confirm the live database and repository state before making changes. Do not rely on conversation memory alone.
 
-**Next action:** Design and test transactional publication and unpublication in the disposable stack. Verify invalid input leaves the previous live snapshot intact. Keep client writes closed until authorization, validation and asset checks are in place.
+**Next action:** Confirm hosted project availability and migration history before applying the tested publication migration. Supabase reported INACTIVE on 2026-12-26. Continue isolated work on the authorized editing interface and Storage lifecycle. Keep direct client mutations closed.
 
 ## Product and working agreements
 
@@ -79,7 +79,8 @@ On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Au
 
 - [x] Run rollback-isolated SQL read matrix and verify cleanup.
 - [x] [Disposable API run](https://github.com/anaforward/anaforward.github.io/actions/runs/50547579515) passed 2026-12-19 at `560ea35`. Anonymous and signed-in non-admin reads passed with site publication off and on across all nine tables, including known draft ID, nested relationships and media. Logs confirmed shutdown with the runner configured for no backup. Run `bash supabase/tests/run-api.sh` with Docker, Node 22+, npm and psql. Hosted Auth and admin MFA remain untested.
-- [ ] Design and implement transactional publication/unpublication and authorized writes. Protect live snapshots and lifecycle fields from direct editing that bypasses publish validation; do not simply grant unrestricted authenticated CRUD. Validate block cardinality, informative alt text, safe URLs, required fields and actual asset existence. Confirm failure leaves previous public data intact.
+- [x] [Private publication migration](supabase/migrations/20261226175200_portfolio_publication.sql) in repository only. [Disposable run](https://github.com/anaforward/anaforward.github.io/actions/runs/51986131732) passed 2026-12-26 at `95d3fd4` after switching image registries. Real Storage uploads and public API reads verified working-copy isolation, unchanged public snapshots after six rejected updates (title, URL, diptych, rich text, alt text, missing object), withdrawal, hidden media, republication and stable slug/first publication time. Client execute grants denied. Administrator claims simulated under database owner. Stack stopped.
+- [ ] Verify hosted baseline and apply migration when available. Implement authorized write interface with project locking, protected lifecycle fields and coordinated asset deletion. See [publication contract](docs/data-model.md#publication-transaction-m06-disposable-environment).
 - [ ] Disable public registration and anonymous sign-ins as applicable. Provision Ana's intended Auth account through Supabase and bind its exact verified UUID in the private allowlist. Ana must complete MFA enrollment herself; never use user-editable metadata to authorize admin access. Verify AAL1 denial, non-admin denial and AAL2 success.
 - [ ] Create private Storage bucket with JPEG/PNG/WebP MIME allowlist and 5 MB limit; restrict reads by live references and admin identity, uploads/deletes by admin with MFA; prevent replacement and referenced-file deletion. Verify actual binary type/size handling, not metadata alone. Do not mutate Storage object rows directly. Test shared assets, signed URL expiry and unpublication.
 - [ ] Run security advisors and QA-SEC acceptance tests as applicable; record evidence, defects, outstanding client-side tests and commit migrations. Verify no privileged keys in repository or builds. Update milestones only after acceptance criteria are met.
@@ -87,7 +88,7 @@ On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Au
 ## Known gaps / release blockers
 
 - The admin account, MFA enrollment, Auth signup settings and Storage have not been configured or verified. Admin-only reads cannot succeed yet because the allowlist is empty. Writes remain closed.
-- The publication transaction, write policies, client-side validation/sanitization, upload/delete workflow and protection against bypassing the publication flow have not been implemented. Existing database constraints validate metadata and basic row structure, not the uploaded bytes or full rich-text semantics.
+- Hosted database unavailable during this check. Publication routines are private and unexposed. CMS writes, upload byte validation, rendering/sanitization and Storage deletion protection remain pending. Initial TipTap subset supports paragraphs, text, bold and italic.
 - Hosted API configuration and administrator access remain unverified. Local API tests do not establish production readiness.
 - The frontend, CMS and deployment are pending. Full accessibility and end-to-end tests are pending.
 - Earlier security advisor run before the second migration reported nine informational RLS-without-policy findings; rerun the advisor after access changes. No current clean advisor result has been recorded.
