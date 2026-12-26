@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHmac } from 'node:crypto'
 
 const config = JSON.parse(readFileSync(0, 'utf8'))
 const api = 'http://127.0.0.1:54321'
@@ -71,7 +71,7 @@ async function upload(path, type, body) {
   })
   assert.ok(response.ok, path + ' HTTP ' + response.status)
 }
-await upload('bucket', 'application/json', JSON.stringify({id:'portfolio', name:'portfolio', public:false}))
+await upload('bucket', 'application/json', JSON.stringify({id:'portfolio', name:'portfolio', public:false, file_size_limit:5000000, allowed_mime_types:['image/jpeg','image/png','image/webp']}))
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
 for (const name of ['rls-3.png','rls-7.png']) await upload('object/portfolio/' + name, 'image/png', png)
 assert.match(user.id, /^[a-f0-9-]{36}$/)
@@ -141,3 +141,83 @@ assert.equal(revised.first_published_at,original[0].first_published_at)
 assert.equal(revised.project_versions[0].title,'Revised')
 assert.notEqual(revised.project_versions[0].id,live.id)
 console.log('Unpublish, hidden media, republish and stable URL passed')
+
+// Real TOTP enrollment only against the throwaway Auth instance.
+async function enroll(token) {
+  const factor = await request('/auth/v1/factors',token,{factor_type:'totp',friendly_name:'Test'})
+  const path = '/auth/v1/factors/' + factor.id
+  const challenge = await request(path + '/challenge',token,{})
+  const bits = [...factor.totp.secret.replace(/=+$/,'')].map(c =>
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5,'0')).join('')
+  const key = Buffer.from(bits.match(/.{8}/g).map(byte => parseInt(byte,2)))
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)))
+  const digest = createHmac('sha1',key).update(counter).digest()
+  const code = String((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1000000).padStart(6,'0')
+  const result = await request(path + '/verify',token,{challenge_id:challenge.id,code})
+  assert.ok(result.access_token)
+  return result.access_token
+}
+async function call(path,token,method='GET',body) {
+  const headers = {apikey:config.PUBLISHABLE_KEY || config.ANON_KEY}
+  if (token) headers.Authorization = 'Bearer ' + token
+  if (body) headers['Content-Type'] = Buffer.isBuffer(body) ? 'image/png' : 'application/json'
+  return fetch(api + path,{method,headers,redirect:'error',body})
+}
+const rpc = (token,operation,target,payload={}) => call('/rest/v1/rpc/edit_project',token,'POST',
+  JSON.stringify({operation,target,payload}))
+const other = await request('/auth/v1/signup',null,{
+  email:randomUUID()+'@example.com',password:randomUUID()+'Aa1!'
+})
+const stranger = await enroll(other.access_token)
+const empty = {tags:[],blocks:[]}
+for (const token of [null,session.access_token,stranger]) {
+  for (const action of ['save','publish','unpublish']) {
+    const response = await rpc(token,action,draft,empty)
+    assert.ok([401,403].includes(response.status),action+' denial '+response.status)
+  }
+}
+const admin = await enroll(session.access_token)
+const create = await rpc(admin,'save',null,empty)
+assert.equal(create.status,200)
+const newId = await create.json()
+assert.deepEqual(await request('/rest/v1/projects?id=eq.'+newId,null),[])
+const doc = {title:'CMS revision',cover_alt:'Cover',category_id:live.category_id,
+  cover_media_id:live.cover_media_id,tags:[live.version_tags[0].tag_id],
+  blocks:[{type:'full_image',images:[{media_id:live.content_blocks[0].block_images[0].media_id,alt_text:'Detail'}]}]}
+assert.equal((await rpc(admin,'save',draft,doc)).status,200)
+assert.deepEqual(await visible(),[revised])
+assert.equal((await rpc(admin,'save',draft,{...empty,status:'published'})).status,400)
+assert.equal((await rpc(admin,'save',draft,{...empty,blocks:[{type:'full_image',images:[{}]}]})).status,400)
+assert.equal((await rpc(admin,'publish',draft)).status,200)
+const [published] = await visible()
+assert.equal(published.project_versions[0].title,doc.title)
+assert.equal(published.project_versions[0].content_blocks[0].block_images[0].alt_text,'Detail')
+assert.equal(published.project_versions[0].version_tags[0].tag_id,doc.tags[0])
+assert.equal(published.slug,revised.slug)
+console.log('Real MFA, role denials, draft creation, atomic edits and publication passed')
+const object = '/storage/v1/object/portfolio/'
+const download = async (token,name) => {
+  const response = await call(object+name,token)
+  assert.equal(response.status,200)
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),png)
+}
+await download(null,'rls-3.png')
+for (const token of [null,stranger,admin]) {
+  const direct = await call('/rest/v1/projects?id=eq.'+draft,token,'PATCH',JSON.stringify({status:'unpublished'}))
+  assert.ok([401,403].includes(direct.status))
+  for (const [method,name] of [['POST','new.png'],['PUT','rls-3.png'],['DELETE','rls-3.png']]) {
+    const response = await call(object+name,token,method,method==='DELETE'?undefined:png)
+    assert.ok([400,401,403,404].includes(response.status),method+' '+response.status)
+  }
+}
+await download(null,'rls-3.png')
+assert.equal((await rpc(admin,'unpublish',draft)).status,200)
+for (const token of [null,stranger,session.access_token]) {
+  const response = await call(object+'rls-3.png',token)
+  assert.ok([400,401,403,404].includes(response.status),'withdrawn asset '+response.status)
+}
+await download(admin,'rls-3.png')
+assert.equal((await rpc(admin,'publish',draft)).status,200)
+await download(null,'rls-7.png')
+console.log('Private binary downloads, withdrawal, republishing and direct mutation denials passed')

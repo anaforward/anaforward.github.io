@@ -7,6 +7,7 @@ cp supabase/tests/{reads.mjs,portfolio_read_access.sql} "$tmp/"
 cd "$tmp"
 cli() { npx --yes supabase@2.75.0 "$@"; }
 cli init --yes
+sed -i.bak '/^\[auth.mfa.totp\]/,/^$/s/_enabled = false/_enabled = true/' supabase/config.toml
 mkdir -p supabase/migrations
 cp migrations/*.sql supabase/migrations/
 # Use a unique local project. Never stop or reuse a developer's stack.
