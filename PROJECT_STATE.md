@@ -9,7 +9,7 @@
 
 Start each new development conversation by reading this file from the default branch and the relevant source files below. Confirm the live database and repository state before making changes. Do not rely on conversation memory alone.
 
-**Next action:** Confirm hosted project availability and migration history before applying the tested publication migration. Supabase reported INACTIVE on 2026-12-26. Continue isolated work on the authorized editing interface and Storage lifecycle. Keep direct client mutations closed.
+**Next action:** Apply the tested publication migration after rechecking the hosted baseline. Continue isolated work on the authorized editing interface and Storage lifecycle. Keep direct client mutations closed.
 
 ## Product and working agreements
 
@@ -88,7 +88,7 @@ On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Au
 ## Known gaps / release blockers
 
 - The admin account, MFA enrollment, Auth signup settings and Storage have not been configured or verified. Admin-only reads cannot succeed yet because the allowlist is empty. Writes remain closed.
-- Hosted database unavailable during this check. Publication routines are private and unexposed. CMS writes, upload byte validation, rendering/sanitization and Storage deletion protection remain pending. Initial TipTap subset supports paragraphs, text, bold and italic.
+- Hosted access restored 2026-12-26. ACTIVE_HEALTHY and read-only SQL confirmed migrations 20261218182317 and 20261218182812, nine RLS-enabled public tables and zero projects. Publication migration pending. Publication routines are private and unexposed. CMS writes, upload byte validation, rendering/sanitization and Storage deletion protection remain pending. Initial TipTap subset supports paragraphs, text, bold and italic.
 - Hosted API configuration and administrator access remain unverified. Local API tests do not establish production readiness.
 - The frontend, CMS and deployment are pending. Full accessibility and end-to-end tests are pending.
 - Earlier security advisor run before the second migration reported nine informational RLS-without-policy findings; rerun the advisor after access changes. No current clean advisor result has been recorded.
