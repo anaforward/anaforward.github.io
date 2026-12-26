@@ -66,9 +66,9 @@ This is a technical refinement of the earlier two-bucket concept, preserving the
 - Run database security advisors and check generated frontend for privileged keys.
 - See [security test matrix](security.md). Do not mark any test as passed before executing it.
 
-### Publication transaction (M06, disposable environment)
+### Publication transaction (M06, hosted and tested in isolation)
 
-The private invoker routines in [the migration](../supabase/migrations/20261226175200_portfolio_publication.sql) require the allowlisted identity and AAL2. Browser roles have no execution or mutation grants. Future authorized editing operations must lock the parent project before modifying working rows. Keep privileged credentials off the client.
+The private invoker routines in [the migration](../supabase/migrations/20261226185711_portfolio_publication.sql) require the allowlisted identity and AAL2. Browser roles have no execution or mutation grants. Future authorized editing operations must lock the parent project before modifying working rows. Keep privileged credentials off the client.
 
 - `private.publish_project(uuid)` locks the project and working version, replaces the live graph within one transaction and checks the copied blocks and referenced assets before updating status. Let errors abort the transaction. The first slug uses a normalized title prefix plus the project UUID. Republishing preserves that slug and first-publication time.
 - `private.unpublish_project(uuid)` withdraws a published project by status. Both versions remain. Existing read policies hide all project-only references.
