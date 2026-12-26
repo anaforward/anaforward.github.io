@@ -60,3 +60,84 @@ for (const published of [false, true]) {
     console.log(token ? 'non-admin' : 'anonymous', {published}, 'passed')
   }
 }
+
+// Disposable stack only. Upload through Storage, never insert object rows.
+async function upload(path, type, body) {
+  const key = config.SERVICE_ROLE_KEY
+  assert.ok(key)
+  const response = await fetch(api + '/storage/v1/' + path, {
+    method: 'POST', redirect: 'error', body,
+    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': type }
+  })
+  assert.ok(response.ok, path + ' HTTP ' + response.status)
+}
+await upload('bucket', 'application/json', JSON.stringify({id:'portfolio', name:'portfolio', public:false}))
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+for (const name of ['rls-3.png','rls-7.png']) await upload('object/portfolio/' + name, 'image/png', png)
+assert.match(user.id, /^[a-f0-9-]{36}$/)
+const project = "'" + draft + "'"
+const working = "(select id from public.project_versions where kind='working' and project_id=" + project + ")"
+sql(`
+  update public.media set byte_size=${png.length}, width=1,height=1 where object_path in ('rls-3.png','rls-7.png');
+  insert into private.portfolio_admin(user_id) values ('${user.id}');
+  insert into public.content_blocks(version_id,position,type,rich_text)
+    values(${working},1,'rich_text','{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hello"}]}]}');
+`)
+// Exercise the identity gate with simulated claims under the migration owner.
+function asAdmin(statement, aal='aal2', sub=user.id) {
+  return sql(`set request.jwt.claims='{"sub":"${sub}","aal":"${aal}","role":"authenticated"}'; ${statement}`)
+}
+const publish = 'perform private.publish_project(' + project + ');'
+const withdraw = 'perform private.unpublish_project(' + project + ');'
+for (const action of [publish,withdraw]) {
+  for (const role of ['anon','authenticated']) {
+    assert.equal(sql(`select has_function_privilege('${role}','private.${action.includes('unpublish') ? 'unpublish' : 'publish'}_project(uuid)','EXECUTE');`),'f')
+  }
+  for (const [aal,sub] of [['aal1',user.id],['aal2',randomUUID()]]) {
+    asAdmin(`do $$ begin ${action} raise exception 'Unexpected access'; exception when insufficient_privilege then null; end $$;`,aal,sub)
+  }
+}
+const visible = () => request('/rest/v1/projects?id=eq.' + draft +
+  '&select=*,project_versions(*,version_tags(*),content_blocks(*,block_images(*)))&project_versions.content_blocks.order=position', null)
+const run = action => asAdmin('do $$ begin ' + action + ' end $$;')
+run(publish)
+const original = await visible()
+assert.equal(original.length,1)
+const [live] = original[0].project_versions
+assert.equal(live.title,'title3')
+assert.equal(live.version_tags.length,1)
+assert.equal(live.content_blocks.length,2)
+assert.equal(live.content_blocks[0].block_images[0].alt_text,'Image')
+assert.equal(live.content_blocks[1].rich_text.content[0].content[0].text,'Hello')
+sql(`update public.project_versions set title='Revised' where id=${working};`)
+assert.deepEqual(await visible(),original)
+for (const [change,expected] of [
+  ["update public.project_versions set title=' ' where id=" + working,'Title, category, cover and cover description required'],
+  ["update public.project_versions set external_url='https:///bad' where id=" + working,'Invalid external URL'],
+  ["update public.content_blocks set type='diptych' where position=0 and version_id=" + working,'Invalid image count for diptych'],
+  [`update public.content_blocks set rich_text='{"type":"doc","content":[{"type":"script"}]}' where position=1 and version_id=${working}`,'Invalid paragraph'],
+  [`update public.block_images set alt_text='' where block_id in (select id from public.content_blocks where version_id=${working})`,'Image description required'],
+  [`update public.block_images set media_id=(select id from public.media where object_path='rls-10.png') where block_id in (select id from public.content_blocks where version_id=${working})`,'Private asset missing or mismatched']
+]) {
+  asAdmin(`begin; ${change}; do $$ begin ${publish} raise exception 'Unexpected success';
+    exception when raise_exception then if sqlerrm <> '${expected}' then raise; end if; end $$; commit;`)
+  assert.deepEqual(await visible(),original)
+  // Restore the working fixture from the unchanged public snapshot for the next case.
+  sql(`update public.project_versions set title='Revised',external_url=null where id=${working};
+    update public.content_blocks set type='full_image' where position=0 and version_id=${working};
+    update public.content_blocks set rich_text='{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hello"}]}]}' where position=1 and version_id=${working};
+    update public.block_images set alt_text='Image',media_id=(select id from public.media where object_path='rls-7.png')
+      where block_id in (select id from public.content_blocks where version_id=${working});`)
+}
+console.log('Publication authorization, working isolation and six rollback cases passed')
+run(withdraw)
+assert.deepEqual(await visible(),[])
+assert.equal(sql('select count(*) from public.project_versions where project_id=' + project),'2')
+assert.deepEqual(await request('/rest/v1/media?object_path=in.(rls-3.png,rls-7.png)',null),[])
+run(publish)
+const [revised] = await visible()
+assert.equal(revised.slug, original[0].slug)
+assert.equal(revised.first_published_at,original[0].first_published_at)
+assert.equal(revised.project_versions[0].title,'Revised')
+assert.notEqual(revised.project_versions[0].id,live.id)
+console.log('Unpublish, hidden media, republish and stable URL passed')
