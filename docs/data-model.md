@@ -65,3 +65,13 @@ This is a technical refinement of the earlier two-bucket concept, preserving the
 - Verify no draft content leaks via category, tag, image metadata or nested API joins.
 - Run database security advisors and check generated frontend for privileged keys.
 - See [security test matrix](security.md). Do not mark any test as passed before executing it.
+
+### Publication transaction (M06, disposable environment)
+
+The private invoker routines in [the migration](../supabase/migrations/20261226175200_portfolio_publication.sql) require the allowlisted identity and AAL2. Browser roles have no execution or mutation grants. Future authorized editing operations must lock the parent project before modifying working rows. Keep privileged credentials off the client.
+
+- `private.publish_project(uuid)` locks the project and working version, replaces the live graph within one transaction and checks the copied blocks and referenced assets before updating status. Let errors abort the transaction. The first slug uses a normalized title prefix plus the project UUID. Republishing preserves that slug and first-publication time.
+- `private.unpublish_project(uuid)` withdraws a published project by status. Both versions remain. Existing read policies hide all project-only references.
+- The initial document allowlist supports paragraphs, text, bold and italic. Render text as text. Extend validation and rendering together before enabling further editor features.
+- The private bucket name is `portfolio`. Storage catalog checks cover object presence, MIME and size. Verify actual bytes during upload and coordinate deletions with the same media locks. Shared taxonomy and media remain references.
+- Run `bash supabase/tests/run-api.sh` in a disposable local environment. The test uploads real PNGs through Storage and simulates administrator claims under the database owner. It does not enroll an administrator or test a browser write endpoint.

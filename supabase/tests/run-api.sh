@@ -11,5 +11,6 @@ mkdir -p supabase/migrations
 cp migrations/*.sql supabase/migrations/
 # Use a unique local project. Never stop or reuse a developer's stack.
 trap 'cli stop --no-backup' EXIT
+export SUPABASE_INTERNAL_IMAGE_REGISTRY="${SUPABASE_INTERNAL_IMAGE_REGISTRY:-docker.io}"
 cli start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null
 cli status -o json | node reads.mjs
