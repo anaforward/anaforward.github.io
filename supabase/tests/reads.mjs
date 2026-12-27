@@ -236,12 +236,21 @@ await download(null,'rls-7.png')
 console.log('Private binary downloads, withdrawal, republishing and direct mutation denials passed')
 
 // Run the server handler against actual local Auth, PostgREST and Storage.
-const {mediaHandler} = await import('./media/handler.mjs')
+const {mediaHandler,uploadEndpoint} = await import('./media/handler.mjs')
 const {createRequire} = await import('node:module')
 const sharp = createRequire(new URL('./media/handler.mjs',import.meta.url))('sharp')
 const options = {url:api,publicKey:config.PUBLISHABLE_KEY || config.ANON_KEY,serviceKey:config.SERVICE_ROLE_KEY}
 const handle = mediaHandler(options)
-function sendFile(bytes,name='test.png',type='image/png',token=admin,handler=handle) {
+const endpoint = uploadEndpoint(options)
+const checkMethod = (method,origin) => endpoint(new Request('https://localhost/media-upload',{method,headers:{origin}}))
+assert.equal((await checkMethod('OPTIONS','https://untrusted.invalid')).status,403)
+assert.equal((await checkMethod('DELETE','https://anaforward.github.io')).status,405)
+const preflight = await checkMethod('OPTIONS','https://anaforward.github.io')
+assert.equal(preflight.status,204)
+assert.equal(preflight.headers.get('access-control-allow-origin'),'https://anaforward.github.io')
+assert.equal((await checkMethod('POST','https://anaforward.github.io')).status,401)
+console.log('Upload-only endpoint, restricted origin and preflight passed')
+function sendFile(bytes,name='test.png',type='image/png',token=admin,handler=endpoint) {
   return handler(new Request('https://localhost/media',{method:'POST',body:bytes,
     headers:{authorization:'Bearer '+token,'content-type':type,'x-file-name':encodeURIComponent(name)}}))
 }

@@ -4,10 +4,12 @@ set -euo pipefail
 tmp=$(mktemp -d /tmp/portfolio-XXXXXXXX)
 cp -R supabase/migrations "$tmp/migrations"
 cp supabase/tests/{reads.mjs,portfolio_read_access.sql} "$tmp/"
-mkdir "$tmp/media"
-cp supabase/media/{handler.mjs,package.json,package-lock.json} "$tmp/media/"
+mkdir -p "$tmp/media" "$tmp/functions/media-upload"
+cp supabase/functions/media-upload/*.mjs "$tmp/functions/media-upload/"
+cp supabase/media/handler.mjs "$tmp/media/"
+cp supabase/media/{package.json,package-lock.json} "$tmp/"
 cd "$tmp"
-npm ci --prefix media --ignore-scripts --no-audit --no-fund
+npm ci --ignore-scripts --no-audit --no-fund
 cli() { npx --yes supabase@2.75.0 "$@"; }
 cli init --yes
 sed -i.bak '/^\[auth.mfa.totp\]/,/^$/s/_enabled = false/_enabled = true/' supabase/config.toml
