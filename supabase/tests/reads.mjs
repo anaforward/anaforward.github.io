@@ -221,3 +221,68 @@ await download(admin,'rls-3.png')
 assert.equal((await rpc(admin,'publish',draft)).status,200)
 await download(null,'rls-7.png')
 console.log('Private binary downloads, withdrawal, republishing and direct mutation denials passed')
+
+// Run the server handler against actual local Auth, PostgREST and Storage.
+const {mediaHandler} = await import('./media/handler.mjs')
+const {createRequire} = await import('node:module')
+const sharp = createRequire(new URL('./media/handler.mjs',import.meta.url))('sharp')
+const options = {url:api,publicKey:config.PUBLISHABLE_KEY || config.ANON_KEY,serviceKey:config.SERVICE_ROLE_KEY}
+const handle = mediaHandler(options)
+function sendFile(bytes,name='test.png',type='image/png',token=admin,handler=handle) {
+  return handler(new Request('https://localhost/media',{method:'POST',body:bytes,
+    headers:{authorization:'Bearer '+token,'content-type':type,'x-file-name':encodeURIComponent(name)}}))
+}
+const remove = (id,handler=handle,token=admin) => handler(new Request('https://localhost/media?id='+id,
+  {method:'DELETE',headers:{authorization:'Bearer '+token}}))
+for (const token of [stranger,session.access_token]) {
+  assert.equal((await sendFile(png,'test.png','image/png',token)).status,403)
+  assert.equal((await remove(live.cover_media_id,handle,token)).status,403)
+}
+assert.equal((await call('/rest/v1/rpc/media_transition',admin,'POST',
+  JSON.stringify({action:'remove',asset:live.cover_media_id,details:{}}))).status,403)
+const sample = sharp({create:{width:12,height:8,channels:3,background:'#253941'}})
+const samples = {png:await sample.png().toBuffer(),jpeg:await sample.jpeg().toBuffer(),webp:await sample.webp().toBuffer()}
+for (const file of [Buffer.from('<svg/>'),Buffer.from('GIF89a'),samples.jpeg,
+  Buffer.concat([samples.png.subarray(0,32),samples.png.subarray(-12)])]) {
+  assert.equal((await sendFile(file)).status,415)
+}
+assert.equal((await sendFile(samples.png,'image.svg')).status,415)
+assert.equal((await sendFile(samples.png,'image.png','image/jpeg')).status,415)
+assert.equal((await sendFile(Buffer.alloc(5000001))).status,413)
+assert.equal((await sendFile(Buffer.alloc(5000000))).status,415)
+for (const [format,bytes] of Object.entries(samples)) {
+  const response = await sendFile(bytes,'Original.'+format,'image/'+format)
+  assert.equal(response.status,201,format+' upload '+response.status)
+  const item = await response.json()
+  assert.equal(item.width,12)
+  assert.equal(item.height,8)
+  const [record] = await request('/rest/v1/media?id=eq.'+item.id,admin)
+  assert.equal(record.byte_size,bytes.length)
+  assert.deepEqual(Buffer.from(await (await call(object+record.object_path,admin)).arrayBuffer()),bytes)
+  assert.equal((await remove(item.id)).status,200)
+  assert.equal(sql("select count(*) from storage.objects where name='"+record.object_path+"'"),'0')
+}
+console.log('Binary validation, MFA, original JPEG/PNG/WebP bytes and size checks passed')
+const failAt = part => mediaHandler({...options,send:(url,init) =>
+  (part==='delete' ? init.method==='DELETE' : url.endsWith('/media_transition') && JSON.parse(init.body).action==='commit')
+    ? new Response(null,{status:503}) : fetch(url,init)})
+assert.equal((await sendFile(samples.png,'test.png','image/png',admin,failAt('commit'))).status,502)
+assert.equal(sql('select count(*) from private.media_pending'),'0')
+const shared = await (await sendFile(samples.png)).json()
+const withAsset = {...doc,cover_media_id:shared.id}
+assert.equal((await rpc(admin,'save',newId,withAsset)).status,200)
+assert.equal((await remove(shared.id)).status,409)
+assert.equal((await rpc(admin,'publish',newId)).status,200)
+assert.equal((await rpc(admin,'save',newId,empty)).status,200)
+assert.equal((await remove(shared.id)).status,409)
+assert.equal((await rpc(admin,'unpublish',newId)).status,200)
+assert.equal((await remove(shared.id)).status,409)
+assert.equal((await rpc(admin,'save',newId,doc)).status,200)
+assert.equal((await rpc(admin,'publish',newId)).status,200)
+assert.equal((await remove(shared.id,failAt('delete'))).status,503)
+assert.equal(sql("select count(*) from private.media_pending where state='remove'"),'1')
+assert.equal((await remove(shared.id)).status,200)
+assert.equal(sql('select count(*) from private.media_pending'),'0')
+assert.equal((await remove(live.content_blocks[0].block_images[0].media_id)).status,409)
+assert.equal((await remove(sql('select photo_media_id from public.site_content'))).status,409)
+console.log('Draft, live, withdrawn, block and site references protected. Cleanup retry passed')
