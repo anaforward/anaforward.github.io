@@ -1,6 +1,6 @@
 # AnaForward — Project state
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 **Current milestone:** M06 — Security, authentication and Storage (in progress)
 **Last completed milestone:** M05 — Database implementation (2026-12-18)
 **Target launch:** 2027-02-05 (planning estimate; not a commitment)
@@ -9,7 +9,7 @@
 
 Start each new development conversation by reading this file from the default branch and the relevant source files below. Confirm the live database and repository state before making changes. Do not rely on conversation memory alone.
 
-**Next action:** Implement and test a trusted media upload and deletion workflow in isolation. Validate image bytes, enforce size and format limits, protect references and coordinate cleanup. Keep direct client mutations closed. The editing and download migration is pending hosted rollout.
+**Next action:** Resolve the server runtime for the [media handler](docs/media-handler.md) before hosted rollout. Verify signup restrictions, provision the intended administrator and complete MFA. Keep direct browser mutations closed. No paid services without approval.
 
 ## Product and working agreements
 
@@ -81,7 +81,8 @@ On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Au
 - [x] [Disposable API run](https://github.com/anaforward/anaforward.github.io/actions/runs/50547579515) passed 2026-12-19 at `560ea35`. Anonymous and signed-in non-admin reads passed with site publication off and on across all nine tables, including known draft ID, nested relationships and media. Logs confirmed shutdown with the runner configured for no backup. Run `bash supabase/tests/run-api.sh` with Docker, Node 22+, npm and psql. Hosted Auth and admin MFA remain untested.
 - [x] [Private publication migration](supabase/migrations/20261226185711_portfolio_publication.sql) applied to hosted Supabase as `20261226185711` on 2026-12-26. Filename aligned to the hosted version with unchanged SQL. Both operations rejected calls without administrator claims. Verified 18 read policies, nine RLS tables, no client table writes and no execute grants on the three new functions for anon, authenticated or service_role. [Disposable run](https://github.com/anaforward/anaforward.github.io/actions/runs/51986131732) passed 2026-12-26 at `95d3fd4` after switching image registries. Real Storage uploads and public API reads verified working-copy isolation, unchanged public snapshots after six rejected updates (title, URL, diptych, rich text, alt text, missing object), withdrawal, hidden media, republication and stable slug/first publication time. Client execute grants denied. Administrator claims simulated under database owner. Stack stopped.
 - [x] [Project commands](docs/data-model.md#cms-project-commands-isolated-rollout) and private Storage reads tested in isolation at `71cd212` on 2026-12-26. [Actions run](https://github.com/anaforward/anaforward.github.io/actions/runs/52012674763) passed with real temporary TOTP sessions. Anonymous, administrator AAL1 and non-admin AAL2 calls denied. Allowlisted AAL2 could create, replace, publish and withdraw. Invalid saves preserved content. Private PNG downloads followed publication. Direct project status edits and browser Storage writes remained closed. Disposable stack stopped.
-- [ ] Roll out `20261226213914_cms_project_access.sql` after hosted checks. Provision private bucket separately via Storage API. Verify hosted permissions and MFA.
+- [x] [Media lifecycle](supabase/migrations/20261227122948_media_lifecycle.sql) and [server handler](supabase/media/handler.mjs) tested in isolation at `f68f769` on 2026-12-27. [Actions run](https://github.com/anaforward/anaforward.github.io/actions/runs/52108973931) passed MFA checks, format and byte boundaries, original JPEG/PNG/WebP round trips, draft/live/withdrawn/block/site deletion protection, failed metadata commit cleanup and Storage removal retry. Stack stopped. Test invoked the handler in process. No hosted endpoint yet.
+- [ ] Roll out `20261226213914_cms_project_access.sql` and `20261227122948_media_lifecycle.sql` in order after hosted checks. Provision private bucket separately via Storage API. Verify hosted permissions and MFA.
 - [ ] Disable public registration and anonymous sign-ins as applicable. Provision Ana's intended Auth account through Supabase and bind its exact verified UUID in the private allowlist. Ana must complete MFA enrollment herself; never use user-editable metadata to authorize admin access. Verify AAL1 denial, non-admin denial and AAL2 success.
 - [ ] Create private Storage bucket with JPEG/PNG/WebP MIME allowlist and 5 MB limit; restrict reads by live references and admin identity, uploads/deletes by admin with MFA; prevent replacement and referenced-file deletion. Verify actual binary type/size handling, not metadata alone. Do not mutate Storage object rows directly. Test shared assets, signed URL expiry and unpublication.
 - [ ] Run security advisors and QA-SEC acceptance tests as applicable; record evidence, defects, outstanding client-side tests and commit migrations. Verify no privileged keys in repository or builds. Update milestones only after acceptance criteria are met.
@@ -89,7 +90,7 @@ On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Au
 ## Known gaps / release blockers
 
 - The admin account, MFA enrollment, Auth signup settings and Storage have not been configured or verified. Admin-only reads cannot succeed yet because the allowlist is empty. Writes remain closed.
-- Hosted access restored 2026-12-26. ACTIVE_HEALTHY and read-only SQL confirmed migrations 20261218182317 and 20261218182812, nine RLS-enabled public tables and zero projects. Publication routines are private and unexposed. Hosted CMS writes, upload byte validation, rendering/sanitization and Storage deletion protection remain pending. Initial TipTap subset supports paragraphs, text, bold and italic.
+- Hosted access restored 2026-12-26. ACTIVE_HEALTHY and read-only SQL confirmed migrations 20261218182317 and 20261218182812, nine RLS-enabled public tables and zero projects. Publication routines are private and unexposed. Hosted CMS writes, media handling and rendering/sanitization remain pending. Review the 50-million-pixel decoder guard and stale upload recovery before rollout. Initial TipTap subset supports paragraphs, text, bold and italic.
 - Hosted API configuration and administrator access remain unverified. Local API tests do not establish production readiness.
 - The portfolio frontend, CMS UI and launch are pending. Full accessibility and end-to-end tests are pending.
 - Security advisor 2026-12-26 reported one informational finding on private.portfolio_admin. Its lack of RLS policies is intentional to prevent direct access.
