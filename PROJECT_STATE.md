@@ -26,10 +26,10 @@ Repository: [anaforward/anaforward.github.io](https://github.com/anaforward/anaf
 
 | Source | Purpose |
 |---|---|
-| [README](README.md) | Product overview and architecture. Its status paragraph predates the migrations; use this state file for current progress. |
+| [README](README.md) | Product overview and architecture. |
 | [Approved requirements](docs/requirements.md) | REQ-001 through REQ-012, acceptance criteria and deferred scope. |
 | [Data model](docs/data-model.md) | ERD, entities, publication rules, media design. |
-| [Security requirements](docs/security.md) | SEC-01–09 and QA-SEC-01–12. Status header predates the partial implementation; tests remain pending unless recorded here. |
+| [Security requirements](docs/security.md) | SEC-01–09 and QA-SEC-01–12. Check the recorded test environment before treating a requirement as verified. |
 | [Roadmap](docs/milestones.md) | Milestones, planned dates and completed dates. |
 | [Initial schema migration](supabase/migrations/20261218182317_initial_portfolio_schema.sql) | Actual relational schema and integrity rules. |
 | [Read-access migration](supabase/migrations/20261218182812_portfolio_read_access.sql) | Actual initial RLS policies and identity/MFA gate. |
@@ -88,6 +88,8 @@ On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Au
 - [ ] Provision Ana's intended Auth account through Supabase and bind its exact verified UUID in the private allowlist. Ana must complete MFA enrollment herself; never use user-editable metadata to authorize admin access. Verify AAL1 denial, non-admin denial and AAL2 success.
 - [ ] Create private Storage bucket with JPEG/PNG/WebP MIME allowlist and 5 MB limit; restrict reads by live references and admin identity, uploads/deletes by admin with MFA; prevent replacement and referenced-file deletion. Verify actual binary type/size handling, not metadata alone. Do not mutate Storage object rows directly. Test shared assets, signed URL expiry and unpublication.
 - [ ] Run security advisors and QA-SEC acceptance tests as applicable; record evidence, defects, outstanding client-side tests and commit migrations. Verify no privileged keys in repository or builds. Update milestones only after acceptance criteria are met.
+
+The [post-deployment regression run](https://github.com/anaforward/anaforward.github.io/actions/runs/52189002635) passed in an isolated stack using the migration filenames aligned with hosted Supabase at `b348532`.
 
 ## Known gaps / release blockers
 

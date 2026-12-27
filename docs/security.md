@@ -1,6 +1,8 @@
 # Security requirements and acceptance tests
 
-Status: proposed requirements, not implemented or verified.
+M06 checkpoint · 2026-12-27
+
+Hosted checks confirmed closed registration, restricted client permissions and rejection of unauthorized commands. The [isolated suite](https://github.com/anaforward/anaforward.github.io/actions/runs/52189002635) also exercised administrator MFA, media handling and [draft recovery](draft-safety.md). Hosted administrator and media tests remain open. See [project state](../PROJECT_STATE.md) for the evidence and remaining checks.
 
 ## Access control
 

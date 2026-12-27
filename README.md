@@ -4,7 +4,7 @@ Independent creative portfolio with a secure content management system.
 
 ## Project status
 
-Visual direction, architecture and all 12 MVP requirements approved. Supabase project provisioned in Paris; database connectivity verified. Data model documented; schema migration, administrator provisioning, frontend and CMS implementation remain pending.
+**M06 — Security, authentication and Storage is in progress.** All five database migrations are installed on hosted Supabase. The [isolated regression suite](https://github.com/anaforward/anaforward.github.io/actions/runs/52189002635) passed, including draft recovery, publication, MFA and image handling. See [project state](PROJECT_STATE.md) for hosted checks and remaining work.
 
 ## Product scope
 
@@ -26,8 +26,8 @@ React + TypeScript, TipTap editor, GitHub Pages hosting, Supabase PostgreSQL, Au
 
 ## Next milestones
 
-1. Establish the frontend and mobile-first prototype.
-2. Configure Supabase and implement database/storage policies.
+1. Set up media hosting, private Storage and the administrator account. Verify MFA and media operations on hosted Supabase.
+2. Build the responsive portfolio and mobile-first prototype.
 3. Integrate the CMS and validate access control.
 4. Test functionality, accessibility, responsive layouts and deployment before production.
 
