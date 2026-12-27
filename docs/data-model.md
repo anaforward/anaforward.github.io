@@ -76,9 +76,9 @@ The private invoker routines in [the migration](../supabase/migrations/202612261
 - The private bucket name is `portfolio`. Storage catalog checks cover object presence, MIME and size. Verify actual bytes during upload and coordinate deletions with the same media locks. Shared taxonomy and media remain references.
 - Run `bash supabase/tests/run-api.sh` in a disposable local environment. The test uploads real PNGs through Storage and simulates administrator claims under the database owner. The suite also exercises the editing endpoint with temporary administrator and non-administrator TOTP sessions.
 
-### CMS project commands (isolated rollout)
+### CMS project commands (hosted)
 
-The [editing migration](../supabase/migrations/20261226213914_cms_project_access.sql) exposes `edit_project(operation, target, payload)` through an invoker wrapper. Its private implementation checks the exact administrator identity and AAL2 before any operation. All commands return the project UUID.
+The [editing migration](../supabase/migrations/20261227233356_cms_project_access.sql) exposes `edit_project(operation, target, payload)` through an invoker wrapper. Its private implementation checks the exact administrator identity and AAL2 before any operation. All commands return the project UUID.
 
 - `save` with a null target and `{"changes":[]}` creates an incomplete draft. For an existing target pass the exact working revision from the form and an ordered array of commands. Each edit locks the project and checks the revision before making changes. No full-document replacement is accepted.
 - `fields` takes named editorial fields only. `add_tag` and `remove_tag` take a tag ID. `add_block` takes type, position, optional rich_text and images. `edit_block` takes a block ID and named fields. `add_image` takes a block ID and placement fields including position. `edit_image` takes the placement ID and changed fields. `remove_block` and `remove_image` require specific IDs belonging to the current working version. Positions are zero-based and unique within the parent after the batch.
