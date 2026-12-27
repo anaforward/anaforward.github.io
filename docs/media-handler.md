@@ -1,13 +1,19 @@
-# Media handler
+# Media uploads on Supabase Edge
 
-This server-only Node module is exercised by `bash supabase/tests/run-api.sh` in a disposable stack. It has no hosted endpoint yet. GitHub Pages cannot run it. Before rollout, choose a trusted Node runtime with native Sharp support, HTTPS, request limits, restricted origins and server-only secrets. Never bundle the handler or its configuration into the CMS.
+The [media-upload endpoint](../supabase/functions/media-upload/index.ts) runs on the existing Free organization. No separate image service or transformation API is needed. The [Free allowance](https://supabase.com/docs/guides/functions/pricing) includes 500,000 function invocations per month. Storage and bandwidth have separate quotas. Monitor usage before launch. Do not upgrade or enable a paid service without approval.
 
-Create the private `portfolio` bucket through the Storage API with a 5,000,000-byte limit and only image/jpeg, image/png and image/webp. The hosted editing and media migrations were applied on 2026-12-27. Pass the fixed Supabase URL, public key and server credential to `mediaHandler({url, publicKey, serviceKey})`. The resulting function accepts a Fetch Request. Both operations require the administrator's bearer access token with MFA.
+## Client contract
 
-- POST sends raw bytes with Content-Type and a URI-encoded original name in X-File-Name. The handler checks actual byte count, filename, MIME, signatures and decoded pixels. It keeps original bytes, including embedded metadata. A 50-million-pixel decoder limit bounds memory use. Review it for large originals before rollout.
-- DELETE takes an id query parameter. A 409 means the image is still referenced. A 503 during Storage removal leaves a pending entry. Retry the same ID. The database row is removed before the object, so no new references can appear during removal.
-- A failed upload commit triggers cancellation. Cancellation only returns a path if the upload is still pending. This protects a committed object if its response was lost.
+Send a POST to `/functions/v1/media-upload` on the Supabase project URL. Use the publishable key as `apikey`, the signed-in administrator's bearer access token, the exact image MIME type in `Content-Type`, a URI-encoded original name in `X-File-Name` and raw image bytes. The browser origin is restricted to `https://anaforward.github.io`. Gateway JWT verification and the database administrator UUID and MFA check are required. The server receives its credentials from the Edge environment. Never bundle them with the CMS.
+
+A successful 201 response includes the media ID, name, MIME type, size and dimensions. The server assigns a new object path with overwrite disabled. It checks the byte count, filename, MIME, signatures and decoded pixels before registering the original bytes. Embedded metadata, including possible location information, is preserved. POST and OPTIONS are the only hosted methods. The deletion workflow remains isolated.
+
+## Limits and testing
+
+- Create the private `portfolio` bucket separately via Storage API with a 5,000,000-byte limit and image/jpeg, image/png and image/webp. The bucket and an enrolled administrator are prerequisites for hosted uploads.
+- The [decoder](../supabase/functions/media-upload/decode.mjs) uses pinned ImageMagick WebAssembly. Sharp generates test fixtures only. The decoder guards against excessive memory, frame counts and images over 50 million pixels. [Edge worker limits](https://supabase.com/docs/guides/functions/limits) can reject complex or large originals even within the byte limit. Test representative originals with a hosted administrator before launch.
+- Run `bash supabase/tests/run-api.sh` in a disposable environment. The [isolated suite](https://github.com/anaforward/anaforward.github.io/actions/runs/52190181207) uses the same upload handler and decoder with temporary Auth, MFA, database and Storage. The deployed endpoint was separately checked for allowed and rejected origins and anonymous denial.
 
 ## Recovery
 
-Inspect private.media_pending after interrupted requests. For an old upload, first confirm its worker has stopped. Use the server-only cancel transition with its UUID, then remove the returned path through Storage and acknowledge with done. For remove entries retry DELETE. Never delete an object based only on an error response or edit storage.objects directly. Reconcile stale entries before launch. There is no scheduled cleanup worker.
+A failed metadata commit triggers cancellation for the new reservation only. Cancellation returns a path only while the upload is pending. This protects a committed object if its response was lost. Inspect private.media_pending after interrupted requests. Confirm the worker has stopped before reconciling stale rows. No scheduled cleanup worker is active. Obtain approval before any potentially destructive cleanup. Never edit storage.objects directly or remove a file solely because a request failed.
