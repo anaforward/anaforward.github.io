@@ -170,9 +170,19 @@ const other = await request('/auth/v1/signup',null,{
   email:randomUUID()+'@example.com',password:randomUUID()+'Aa1!'
 })
 const stranger = await enroll(other.access_token)
-const empty = {tags:[],blocks:[]}
+const empty = {changes:[]}
+const fields = fields => ({op:'fields',fields})
+const addBlock = (position,block) => ({op:'add_block',fields:{...block,position}})
+const versions = async id => request('/rest/v1/project_versions?project_id=eq.'+id+
+  '&select=*,version_tags(tag_id),content_blocks(*,block_images(*))&content_blocks.order=position&content_blocks.block_images.order=position',admin)
+const version = async (id,kind='working') => (await versions(id)).find(v=>v.kind===kind)
+async function command(id,op,body={}) {
+  const {revision} = await version(id)
+  return rpc(admin,op,id,{revision,...body})
+}
+const save = (id,...changes) => command(id,'save',{changes})
 for (const token of [null,session.access_token,stranger]) {
-  for (const action of ['save','publish','unpublish']) {
+  for (const action of ['save','publish','unpublish','restore','clear']) {
     const response = await rpc(token,action,draft,empty)
     assert.ok([401,403].includes(response.status),action+' denial '+response.status)
   }
@@ -185,11 +195,14 @@ assert.deepEqual(await request('/rest/v1/projects?id=eq.'+newId,null),[])
 const doc = {title:'CMS revision',cover_alt:'Cover',category_id:live.category_id,
   cover_media_id:live.cover_media_id,tags:[live.version_tags[0].tag_id],
   blocks:[{type:'full_image',images:[{media_id:live.content_blocks[0].block_images[0].media_id,alt_text:'Detail'}]}]}
-assert.equal((await rpc(admin,'save',draft,doc)).status,200)
+const {blocks,tags,...metadata} = doc
+const initial = await version(draft)
+assert.equal((await save(draft,fields(metadata),
+  {op:'edit_image',id:initial.content_blocks[0].block_images[0].id,fields:{alt_text:'Detail'}})).status,200)
 assert.deepEqual(await visible(),[revised])
-assert.equal((await rpc(admin,'save',draft,{...empty,status:'published'})).status,400)
-assert.equal((await rpc(admin,'save',draft,{...empty,blocks:[{type:'full_image',images:[{}]}]})).status,400)
-assert.equal((await rpc(admin,'publish',draft)).status,200)
+assert.equal((await command(draft,'save',{...empty,status:'published'})).status,400)
+assert.equal((await command(draft,'save',{...empty,blocks:[{type:'full_image',images:[{}]}]})).status,400)
+assert.equal((await command(draft,'publish')).status,200)
 const [published] = await visible()
 assert.equal(published.project_versions[0].title,doc.title)
 assert.equal(published.project_versions[0].content_blocks[0].block_images[0].alt_text,'Detail')
@@ -212,13 +225,13 @@ for (const token of [null,stranger,admin]) {
   }
 }
 await download(null,'rls-3.png')
-assert.equal((await rpc(admin,'unpublish',draft)).status,200)
+assert.equal((await command(draft,'unpublish')).status,200)
 for (const token of [null,stranger,session.access_token]) {
   const response = await call(object+'rls-3.png',token)
   assert.ok([400,401,403,404].includes(response.status),'withdrawn asset '+response.status)
 }
 await download(admin,'rls-3.png')
-assert.equal((await rpc(admin,'publish',draft)).status,200)
+assert.equal((await command(draft,'publish')).status,200)
 await download(null,'rls-7.png')
 console.log('Private binary downloads, withdrawal, republishing and direct mutation denials passed')
 
@@ -269,16 +282,17 @@ const failAt = part => mediaHandler({...options,send:(url,init) =>
 assert.equal((await sendFile(samples.png,'test.png','image/png',admin,failAt('commit'))).status,502)
 assert.equal(sql('select count(*) from private.media_pending'),'0')
 const shared = await (await sendFile(samples.png)).json()
-const withAsset = {...doc,cover_media_id:shared.id}
-assert.equal((await rpc(admin,'save',newId,withAsset)).status,200)
+const documentChanges = cover_media_id => [fields({...metadata,cover_media_id}),
+  {op:'add_tag',id:tags[0]},addBlock(0,blocks[0])]
+assert.equal((await save(newId,...documentChanges(shared.id))).status,200)
 assert.equal((await remove(shared.id)).status,409)
-assert.equal((await rpc(admin,'publish',newId)).status,200)
-assert.equal((await rpc(admin,'save',newId,empty)).status,200)
+assert.equal((await command(newId,'publish')).status,200)
+assert.equal((await command(newId,'clear',{confirm_clear:true})).status,200)
 assert.equal((await remove(shared.id)).status,409)
-assert.equal((await rpc(admin,'unpublish',newId)).status,200)
+assert.equal((await command(newId,'unpublish')).status,200)
 assert.equal((await remove(shared.id)).status,409)
-assert.equal((await rpc(admin,'save',newId,doc)).status,200)
-assert.equal((await rpc(admin,'publish',newId)).status,200)
+assert.equal((await save(newId,...documentChanges(metadata.cover_media_id))).status,200)
+assert.equal((await command(newId,'publish')).status,200)
 assert.equal((await remove(shared.id,failAt('delete'))).status,503)
 assert.equal(sql("select count(*) from private.media_pending where state='remove'"),'1')
 assert.equal((await remove(shared.id)).status,200)
@@ -286,3 +300,99 @@ assert.equal(sql('select count(*) from private.media_pending'),'0')
 assert.equal((await remove(live.content_blocks[0].block_images[0].media_id)).status,409)
 assert.equal((await remove(sql('select photo_media_id from public.site_content'))).status,409)
 console.log('Draft, live, withdrawn, block and site references protected. Cleanup retry passed')
+
+// Draft safety. IDs change on recovery, so compare editorial content and order.
+function editorial(v) {
+  return JSON.parse(JSON.stringify(v,(key,value) =>
+    ['id','version_id','block_id','kind','revision','updated_at'].includes(key) ? undefined : value))
+}
+async function status(response,expected=200) {
+  const r = await response
+  if (r.status!==expected) {
+    const message = (await r.json().catch(()=>({}))).message
+    assert.fail('Expected '+expected+', received '+r.status+': '+message)
+  }
+}
+const aurora = await (await rpc(admin,'save',null,empty)).json()
+assert.equal((await version(aurora)).title,'')
+assert.equal(await version(aurora,'recovery'),undefined)
+await status(command(aurora,'restore'),400)
+const image = {media_id:metadata.cover_media_id,alt_text:'Aurora',caption:'Layout',credits:'Ana'}
+const galleries = Array.from({length:15},(_,position)=>addBlock(position,{
+  type:position<3?'gallery':'framed_image',
+  images:position<3?[image,{...image,caption:'Second'}]:[image]}))
+await status(save(aurora,fields({title:'Aurora',year:2026}),{op:'add_tag',id:tags[0]},...galleries))
+const originalDraft = await version(aurora)
+const originalBackup = await version(aurora,'recovery')
+assert.equal(originalDraft.content_blocks.length,15)
+for (const incomplete of [{},{blocks:[],tags:[]},{blocks:originalDraft.content_blocks.slice(1),tags:[]},
+  {changes:[{op:'remove_block'}]}, {changes:[fields({status:'published'})]}]) {
+  await status(command(aurora,'save',incomplete),400)
+}
+await status(command(aurora,'clear'),400)
+await status(command(aurora,'clear',{confirm_clear:'true'}),400)
+await status(save(aurora,...originalDraft.content_blocks.map(b=>({op:'remove_block',id:b.id}))),400)
+await status(save(aurora,fields({title:'Aurora'})))
+await status(save(aurora))
+assert.deepEqual(await version(aurora),originalDraft)
+assert.deepEqual(await version(aurora,'recovery'),originalBackup)
+// Failed batch after actual edits must restore both copies.
+await status(save(aurora,fields({title:'Lost update'}),{op:'remove_block',id:originalDraft.content_blocks[0].id},
+  {op:'remove_block',id:published.project_versions[0].content_blocks[0].id}),400)
+assert.deepEqual(await version(aurora),originalDraft)
+assert.deepEqual(await version(aurora,'recovery'),originalBackup)
+console.log('DS-01/02/04/11: 15 blocks, missing gallery, no-op, transactional failure and incomplete draft passed')
+
+const race = await Promise.all(['Tab A','Tab B'].map(title=>rpc(admin,'save',aurora,
+  {revision:originalDraft.revision,changes:[fields({title})]})))
+assert.deepEqual(race.map(r=>r.status).sort(),[200,409])
+const winner = await version(aurora)
+assert.equal(winner.title,race[0].ok?'Tab A':'Tab B')
+assert.deepEqual(winner.content_blocks,originalDraft.content_blocks)
+assert.deepEqual(editorial(await version(aurora,'recovery')),editorial(originalDraft))
+for (const action of ['save','restore','clear','publish','unpublish']) {
+  await status(rpc(admin,action,aurora,{revision:originalDraft.revision,confirm_clear:true}),409)
+}
+await status(rpc(admin,'save',aurora,empty),409)
+await status(command(aurora,'clear',{confirm_clear:true}))
+assert.equal((await version(aurora)).content_blocks.length,0)
+await status(command(aurora,'restore'))
+assert.deepEqual(editorial(await version(aurora)),editorial(winner))
+assert.equal((await version(aurora,'recovery')).content_blocks.length,0)
+assert.notEqual((await version(aurora)).revision,winner.revision)
+assert.equal((await versions(aurora)).length,2)
+console.log('DS-03/06/07: concurrent writers, stale commands, confirmed clear and reversible restore passed')
+
+const current = await version(aurora)
+const first = current.content_blocks[0]
+const placement = first.block_images[0]
+await status(save(aurora,{op:'remove_image',id:placement.id}))
+const expected = structuredClone(current)
+expected.content_blocks[0].block_images.shift()
+assert.deepEqual(editorial(await version(aurora)),editorial(expected))
+await status(command(aurora,'restore'))
+assert.deepEqual(editorial(await version(aurora)),editorial(current))
+const beforeLive = await visible()
+await status(save(draft,fields({title:'Private changes'})))
+await status(command(draft,'restore'))
+assert.deepEqual(await visible(),beforeLive)
+for (const token of [null,stranger,session.access_token]) {
+  assert.deepEqual(await request('/rest/v1/project_versions?kind=eq.recovery',token),[])
+}
+console.log('DS-08/12: public snapshot unchanged, recovery hidden and single placement removal passed')
+
+const protectedAsset = await (await sendFile(samples.png)).json()
+await status(save(aurora,fields({cover_media_id:protectedAsset.id})))
+await status(save(aurora,fields({cover_media_id:null})))
+assert.equal((await version(aurora,'recovery')).cover_media_id,protectedAsset.id)
+await status(remove(protectedAsset.id),409)
+await status(save(aurora,fields({year:2025})))
+await status(remove(protectedAsset.id))
+const protectedBlock = await (await sendFile(samples.png)).json()
+await status(save(aurora,addBlock(15,{type:'full_image',images:[{media_id:protectedBlock.id}]})))
+await status(command(aurora,'clear_blocks',{confirm_clear:true}))
+assert.equal((await version(aurora)).year,2025)
+await status(remove(protectedBlock.id),409)
+await status(command(aurora,'restore'))
+assert.equal((await version(aurora)).content_blocks[15].block_images[0].media_id,protectedBlock.id)
+console.log('DS-10: recovery-only cover and block assets protected, expired reference released')
