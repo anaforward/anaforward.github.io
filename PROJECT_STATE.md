@@ -9,7 +9,7 @@
 
 Start each new development conversation by reading this file from the default branch and the relevant source files below. Confirm the live database and repository state before making changes. Do not rely on conversation memory alone.
 
-**Next action:** Provision the private bucket via Storage API and the intended Auth account, then verify hosted MFA and media operations. Ask before using Safari, potentially destructive changes or any paid upgrade.
+**Next action:** Provision the intended Auth account, then verify hosted MFA and media operations. Ask before using Safari, potentially destructive changes or any paid upgrade.
 
 ## Product and working agreements
 
@@ -63,7 +63,7 @@ Five of ten milestones are complete; this does not represent 50% of total develo
 - About and Contact editable through a single settings row, without a page builder or separate page history.
 - Reusable media library with deletion protection for referenced assets. Only JPEG (.jpg/.jpeg), PNG (.png) and WebP (.webp), max 5,000,000 bytes (5 MB) per image. Ana explicitly confirmed keeping these formats. No SVG, GIF, automatic conversion, compression, upscaling or duplicate detection in MVP. Warn about low resolution; preserve aspect ratio and support accessible alt text, captions and credits.
 - Ana approved permanent project deletion after explicit confirmation (hard delete). Dependent versions, blocks and junction records cascade; categories, tags and reusable media remain. Unpublish is the reversible alternative. No recycle bin.
-- Planned private Storage bucket with access determined by published references, not duplicate public copies. No overwrite of assets. Previously downloaded files and unexpired signed URLs cannot be recalled.
+- Private Storage bucket `portfolio` with access determined by published references, not duplicate public copies. No overwrite of assets. Previously downloaded files and unexpired signed URLs cannot be recalled.
 
 ## Implementation and evidence
 
@@ -87,15 +87,16 @@ On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Au
 - [x] Public registration and anonymous sign-ins confirmed off 2026-12-27. TOTP enabled for the project.
 - [ ] Provision Ana's intended Auth account through Supabase and bind its exact verified UUID in the private allowlist. Ana must complete MFA enrollment herself; never use user-editable metadata to authorize admin access. Verify AAL1 denial, non-admin denial and AAL2 success.
 - [x] [Media hosting](docs/media-handler.md) on existing Supabase Free plan. New upload-only Edge Function `media-upload` v1 active 2026-12-27 at `c350d31`, gateway JWT verification on. [Isolated suite](https://github.com/anaforward/anaforward.github.io/actions/runs/52190181207) passed with the WebAssembly decoder. Hosted allowed-origin preflight 204, unrelated origin 403 and unauthenticated POST 401. No hosted file mutations. Deletion endpoint withheld.
-- [ ] Create private Storage bucket with JPEG/PNG/WebP MIME allowlist and 5 MB limit; restrict reads by live references and admin identity, uploads/deletes by admin with MFA; prevent replacement and referenced-file deletion. Verify actual binary type/size handling, not metadata alone. Do not mutate Storage object rows directly. Test shared assets, signed URL expiry and unpublication.
+- [x] Created private `portfolio` on 2026-12-27. Verified STANDARD, public=false, 5,000,000 bytes, image/jpeg, image/png and image/webp. Zero objects. Object RLS enabled, only portfolio_asset_read SELECT. Anonymous bucket listing and object listing returned zero entries. Anonymous bucket lookup returned Bucket not found. No file test or policy change.
+- [ ] Verify hosted reads by live reference and admin identity, MFA uploads, replacement denial and referenced-file protection. Keep deletion disabled pending explicit approval. Implement A1 metadata warnings, B1 usage warnings and C1 deletion confirmation in the CMS. Verify actual binary type/size handling, not metadata alone. Do not mutate Storage object rows directly. Test shared assets, signed URL expiry and unpublication.
 - [ ] Run security advisors and QA-SEC acceptance tests as applicable; record evidence, defects, outstanding client-side tests and commit migrations. Verify no privileged keys in repository or builds. Update milestones only after acceptance criteria are met.
 
 The [post-deployment regression run](https://github.com/anaforward/anaforward.github.io/actions/runs/52189002635) passed in an isolated stack using the migration filenames aligned with hosted Supabase at `b348532`.
 
 ## Known gaps / release blockers
 
-- The administrator account, personal MFA enrollment and hosted Storage remain pending. Admin-only reads cannot succeed yet because the allowlist is empty. Writes remain closed.
-- Hosted baseline after rollback on 2026-12-27: five migrations, nine RLS-enabled public tables, 18 read policies, one Storage SELECT policy, no client table mutation grants. Zero projects, versions, media, pending objects, buckets, users or admins. Positive administrator and binary tests remain isolated only.
+- The administrator account, personal MFA enrollment and authenticated Storage tests remain pending. Admin-only reads cannot succeed yet because the allowlist is empty. Writes remain closed.
+- Hosted baseline after rollback on 2026-12-27: five migrations, nine RLS-enabled public tables, 18 read policies, one Storage SELECT policy, no client table mutation grants. Zero projects, versions, media, pending objects, users or admins. The private bucket was created after this check. Positive administrator and binary tests remain isolated only.
 - Hosted administrator access remains unverified. Local API tests do not establish production readiness.
 - The portfolio frontend, CMS UI and launch are pending. Full accessibility and end-to-end tests are pending.
 - Security advisor 2026-12-27 reported only two informational findings. RLS without direct access policies is intentional for private.portfolio_admin and private.media_pending.
