@@ -1,8 +1,16 @@
 # Security requirements and acceptance tests
 
-M06 checkpoint · 2026-12-27
+M06 checkpoint · 2026-12-29
 
-Hosted checks confirmed closed registration, restricted client permissions and rejection of unauthorized commands. The [isolated suite](https://github.com/anaforward/anaforward.github.io/actions/runs/52189002635) also exercised administrator MFA, media handling and [draft recovery](draft-safety.md). Hosted administrator and media tests remain open. See [project state](../PROJECT_STATE.md) for the evidence and remaining checks.
+Hosted checks confirmed closed registration, restricted client permissions and rejection of unauthorized commands. The [isolated suite](https://github.com/anaforward/anaforward.github.io/actions/runs/52189002635) also exercised administrator MFA, media handling and [draft recovery](draft-safety.md). Real hosted administrator sign-in and authenticated media tests remain open. See [project state](../PROJECT_STATE.md) for the evidence and remaining checks.
+
+The sole CMS administrator account is active and email-confirmed. Its identity matches the private allowlist. Hosted checks using simulated claims verified the administrator gate. Personal MFA enrollment is pending.
+
+## Temporary MFA enrollment
+
+The agreed setup page has not been created. Wait for explicit approval before preparing it. Run it only on the administrator’s Mac, outside the repository, bound to loopback. Never commit it, publish it on GitHub Pages or include it in a deployment.
+
+The administrator scans the QR code and enters the verification code privately. Keep credentials, account identifiers, QR codes, enrollment secrets and session tokens out of the repository and logs. Verify a fresh sign-in and administrator access after enrollment. Ask before removing temporary files and confirm that no setup files entered the project.
 
 ## Access control
 

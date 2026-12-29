@@ -1,6 +1,6 @@
 # AnaForward — Project state
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-29
 **Current milestone:** M06 — Security, authentication and Storage (in progress)
 **Last completed milestone:** M05 — Database implementation (2026-12-18)
 **Target launch:** 2027-02-05 (planning estimate; not a commitment)
@@ -9,7 +9,7 @@
 
 Start each new development conversation by reading this file from the default branch and the relevant source files below. Confirm the live database and repository state before making changes. Do not rely on conversation memory alone.
 
-**Next action:** Provision the intended Auth account, then verify hosted MFA and media operations. Ask before using Safari, potentially destructive changes or any paid upgrade.
+**Next action:** Wait for approval before preparing [local-only MFA enrollment](docs/security.md#temporary-mfa-enrollment). After enrollment, verify hosted administrator access and media operations. Ask before using Safari, making potentially destructive changes or adding costs.
 
 ## Product and working agreements
 
@@ -85,7 +85,8 @@ On 2026-12-19 both migrations and 9+9 read policies were confirmed, with zero Au
 - [x] M06 database draft safeguards at `017f06f`. [Isolated run](https://github.com/anaforward/anaforward.github.io/actions/runs/52163465033) passed 2026-12-27. Explicit changes, stale-save rejection, confirmation for clears, atomic rollback, one reversible recovery slot, no-op protection, media retention and live isolation verified. The revised file supersedes the earlier uninstalled editing migration. [DS-01–12](docs/draft-safety.md) records browser and offline cases still pending M08/M09.
 - [x] Hosted [editing](supabase/migrations/20261227233356_cms_project_access.sql) and [media](supabase/migrations/20261227233406_media_lifecycle.sql) migrations applied 2026-12-27. SQL identical to approved commit `017f06f`. Filenames aligned to assigned versions. All eight function bodies matched. Rollback-only checks preserved an earlier draft during an edit, exercised reservation/cancellation/cleanup and denied six commands to a simulated AAL2 non-admin. Public API reads succeeded, recovery rows stayed hidden and anonymous calls to all three new RPCs returned 401.
 - [x] Public registration and anonymous sign-ins confirmed off 2026-12-27. TOTP enabled for the project.
-- [ ] Provision Ana's intended Auth account through Supabase and bind its exact verified UUID in the private allowlist. Ana must complete MFA enrollment herself; never use user-editable metadata to authorize admin access. Verify AAL1 denial, non-admin denial and AAL2 success.
+- [x] Verified the active, email-confirmed Auth account and its exact match to the sole private administrator entry. Hosted checks with simulated claims denied the administrator at AAL1 and an unlisted identity at AAL2, and allowed the administrator at AAL2.
+- [ ] Complete personal MFA enrollment and verify the access checks with real hosted sessions.
 - [x] [Media hosting](docs/media-handler.md) on existing Supabase Free plan. New upload-only Edge Function `media-upload` v1 active 2026-12-27 at `c350d31`, gateway JWT verification on. [Isolated suite](https://github.com/anaforward/anaforward.github.io/actions/runs/52190181207) passed with the WebAssembly decoder. Hosted allowed-origin preflight 204, unrelated origin 403 and unauthenticated POST 401. No hosted file mutations. Deletion endpoint withheld.
 - [x] Created private `portfolio` on 2026-12-27. Verified STANDARD, public=false, 5,000,000 bytes, image/jpeg, image/png and image/webp. Zero objects. Object RLS enabled, only portfolio_asset_read SELECT. Anonymous bucket listing and object listing returned zero entries. Anonymous bucket lookup returned Bucket not found. No file test or policy change.
 - [ ] Verify hosted reads by live reference and admin identity, MFA uploads, replacement denial and referenced-file protection. Keep deletion disabled pending explicit approval. Implement A1 metadata warnings, B1 usage warnings and C1 deletion confirmation in the CMS. Verify actual binary type/size handling, not metadata alone. Do not mutate Storage object rows directly. Test shared assets, signed URL expiry and unpublication.
@@ -95,9 +96,9 @@ The [post-deployment regression run](https://github.com/anaforward/anaforward.gi
 
 ## Known gaps / release blockers
 
-- The administrator account, personal MFA enrollment and authenticated Storage tests remain pending. Admin-only reads cannot succeed yet because the allowlist is empty. Writes remain closed.
+- Personal MFA enrollment and authenticated Storage tests remain pending. The administrator needs a verified second factor to access protected content.
 - Hosted baseline after rollback on 2026-12-27: five migrations, nine RLS-enabled public tables, 18 read policies, one Storage SELECT policy, no client table mutation grants. Zero projects, versions, media, pending objects, users or admins. The private bucket was created after this check. Positive administrator and binary tests remain isolated only.
-- Hosted administrator access remains unverified. Local API tests do not establish production readiness.
+- Simulated claims do not establish that a real administrator login works end to end.
 - The portfolio frontend, CMS UI and launch are pending. Full accessibility and end-to-end tests are pending.
 - Security advisor 2026-12-27 reported only two informational findings. RLS without direct access policies is intentional for private.portfolio_admin and private.media_pending.
 
