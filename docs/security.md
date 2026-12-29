@@ -2,15 +2,17 @@
 
 M06 checkpoint · 2026-12-29
 
-Hosted checks confirmed closed registration, restricted client permissions and rejection of unauthorized commands. The [isolated suite](https://github.com/anaforward/anaforward.github.io/actions/runs/52189002635) also exercised administrator MFA, media handling and [draft recovery](draft-safety.md). Real hosted administrator sign-in and authenticated media tests remain open. See [project state](../PROJECT_STATE.md) for the evidence and remaining checks.
+Hosted checks confirmed closed registration, restricted client permissions and rejection of unauthorized commands. The [isolated suite](https://github.com/anaforward/anaforward.github.io/actions/runs/52189002635) also exercised administrator MFA, media handling and [draft recovery](draft-safety.md). A fresh hosted administrator sign-in passed. Authenticated media tests remain open. See [project state](../PROJECT_STATE.md) for the evidence and remaining checks.
 
-The sole CMS administrator account is active and email-confirmed. Its identity matches the private allowlist. Hosted checks using simulated claims verified the administrator gate. Personal MFA enrollment is pending.
+The sole CMS administrator account is active and email-confirmed. Its identity matches the private allowlist. Hosted checks using simulated claims verified the administrator gate.
 
 ## Temporary MFA enrollment
 
-The agreed setup page has not been created. Wait for explicit approval before preparing it. Run it only on the administrator’s Mac, outside the repository, bound to loopback. Never commit it, publish it on GitHub Pages or include it in a deployment.
+On 2026-12-29 the administrator enrolled an authenticator privately, then signed in again with a fresh code. The hosted `media_admin` check returned true. A separate read-only check after cleanup confirmed one allowlisted administrator with one verified TOTP factor and no pending factors.
 
-The administrator scans the QR code and enters the verification code privately. Keep credentials, account identifiers, QR codes, enrollment secrets and session tokens out of the repository and logs. Verify a fresh sign-in and administrator access after enrollment. Ask before removing temporary files and confirm that no setup files entered the project.
+The setup page ran only on the administrator’s Mac over loopback, outside the repository. With approval, the server was stopped and the temporary files and directory removed. The working tree was clean and GitHub remained at `7138be8` through cleanup. No setup page was deployed.
+
+Future sign-ins use the existing authenticator. Keep credentials, account identifiers, QR codes, enrollment secrets and session tokens out of the repository and logs.
 
 ## Access control
 

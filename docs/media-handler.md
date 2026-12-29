@@ -10,7 +10,7 @@ A successful 201 response includes the media ID, name, MIME type, size and dimen
 
 ## Limits and testing
 
-- The private `portfolio` bucket was created and verified on 2026-12-27 with a 5,000,000-byte limit and image/jpeg, image/png and image/webp. An enrolled administrator is still required to test authenticated hosted uploads.
+- The private `portfolio` bucket was created and verified on 2026-12-27 with a 5,000,000-byte limit and image/jpeg, image/png and image/webp. Administrator MFA is verified. Authenticated hosted uploads still need testing.
 - The [decoder](../supabase/functions/media-upload/decode.mjs) uses pinned ImageMagick WebAssembly. Sharp generates test fixtures only. The decoder guards against excessive memory, frame counts and images over 50 million pixels. [Edge worker limits](https://supabase.com/docs/guides/functions/limits) can reject complex or large originals even within the byte limit. Test representative originals with a hosted administrator before launch.
 - Run `bash supabase/tests/run-api.sh` in a disposable environment. The [isolated suite](https://github.com/anaforward/anaforward.github.io/actions/runs/52190181207) uses the same upload handler and decoder with temporary Auth, MFA, database and Storage. The deployed endpoint was separately checked for allowed and rejected origins and anonymous denial.
 

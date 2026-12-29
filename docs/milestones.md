@@ -9,7 +9,7 @@ Baseline recorded on 2026-12-18. Completed dates below are the date of the conso
 | M03 — Requirements and complexity review | 2026-12-18 | Complete | [Approved MVP requirements](requirements.md); advanced features deferred. |
 | M04 — Data model documented | 2026-12-18 | Complete | [Data model](data-model.md); schema not yet implemented. |
 | M05 — Database implemented | 2026-12-23 | Complete (2026-12-18) | [Initial migration](../supabase/migrations/20261218182317_initial_portfolio_schema.sql); 12 database integrity checks passed; fixture rollback verified. |
-| M06 — Security, authentication and Storage | 2026-12-30 | In progress | Five migrations deployed. [Isolated tests passed](https://github.com/anaforward/anaforward.github.io/actions/runs/52189002635). Hosted administrator and media verification remain pending. |
+| M06 — Security, authentication and Storage | 2026-12-30 | In progress | Five migrations deployed. [Isolated tests passed](https://github.com/anaforward/anaforward.github.io/actions/runs/52189002635). Hosted administrator MFA and fresh sign-in verified. Hosted media and remaining security tests pending. |
 | M07 — Responsive frontend | 2027-01-08 | Planned | Public portfolio implemented and responsive. |
 | M08 — Functional integrated CMS | 2027-01-22 | Planned | Editorial workflow connected to Supabase. |
 | M09 — Functional, security and accessibility testing | 2027-01-29 | Planned | Acceptance tests executed and release-blocking defects resolved. |
